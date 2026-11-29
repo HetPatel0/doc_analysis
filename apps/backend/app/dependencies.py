@@ -22,14 +22,17 @@ def get_indexing_dependencies() -> tuple[type, type]:
 def get_embedding_model() -> MistralAIEmbeddings:
     from langchain_mistralai import MistralAIEmbeddings
 
-    return MistralAIEmbeddings()
+    # No client-side retries: quota/billing errors (402) are permanent and
+    # retrying them only delays the actionable error by ~20s. Transient
+    # failures surface immediately and are reported by the API layer.
+    return MistralAIEmbeddings(max_retries=0)
 
 
 @lru_cache
 def get_llm() -> ChatMistralAI:
     from langchain_mistralai import ChatMistralAI
 
-    return ChatMistralAI(model_name=settings.mistral_model)
+    return ChatMistralAI(model_name=settings.mistral_model, max_retries=0)
 
 
 @lru_cache

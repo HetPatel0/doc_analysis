@@ -48,6 +48,15 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
+  session: {
+    // Serve the session from a signed cookie for a minute so navigation and
+    // API calls do not each pay a Neon round-trip for the session lookup.
+    // Revocation (logout) still applies once the cache expires.
+    cookieCache: {
+      enabled: true,
+      maxAge: 60,
+    },
+  },
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,

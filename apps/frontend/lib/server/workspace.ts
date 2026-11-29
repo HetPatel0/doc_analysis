@@ -146,40 +146,6 @@ async function requestBackend<T>(
   }
 }
 
-async function findLatestDocument(
-  ownerType: "guest" | "user",
-  ownerId: string
-): Promise<DocumentRow | null> {
-  const [document] = await db
-    .select()
-    .from(documents)
-    .where(and(eq(documents.ownerType, ownerType), eq(documents.ownerId, ownerId)))
-    .orderBy(desc(documents.createdAt))
-    .limit(1);
-
-  return document ?? null;
-}
-
-async function findDocumentById(
-  ownerType: "guest" | "user",
-  ownerId: string,
-  documentId: string
-): Promise<DocumentRow | null> {
-  const [document] = await db
-    .select()
-    .from(documents)
-    .where(
-      and(
-        eq(documents.ownerType, ownerType),
-        eq(documents.ownerId, ownerId),
-        eq(documents.documentId, documentId)
-      )
-    )
-    .limit(1);
-
-  return document ?? null;
-}
-
 async function listDocuments(
   ownerType: "guest" | "user",
   ownerId: string
@@ -191,23 +157,23 @@ async function listDocuments(
     .orderBy(desc(documents.createdAt));
 }
 
-async function resolveActiveDocument(
-  ownerType: "guest" | "user",
-  ownerId: string,
-  usage: UsageRow | null
-): Promise<DocumentRow | null> {
-  if (usage?.activeDocumentId) {
-    const selected = await findDocumentById(
-      ownerType,
-      ownerId,
-      usage.activeDocumentId
+function pickActiveDocument(
+  documents: DocumentRow[],
+  activeDocumentId?: string | null
+): DocumentRow | null {
+  // The full library is already in memory; selecting the active document from
+  // it avoids a second round-trip (the library is newest-first, so [0] is the
+  // same "latest document" fallback the old query used).
+  if (activeDocumentId) {
+    const selected = documents.find(
+      (document) => document.documentId === activeDocumentId
     );
     if (selected) {
       return selected;
     }
   }
 
-  return findLatestDocument(ownerType, ownerId);
+  return documents[0] ?? null;
 }
 
 async function findUsage(
@@ -326,13 +292,13 @@ export async function resolveActor(
       await claimGuestResources(guestCookie, session.user.id);
     }
 
-    const usage = await ensureUsage("user", session.user.id);
+    const [usage, documentList] = await Promise.all([
+      ensureUsage("user", session.user.id),
+      withWorkspace ? listDocuments("user", session.user.id) : Promise.resolve([]),
+    ]);
     const activeDocument = withWorkspace
-      ? await resolveActiveDocument("user", session.user.id, usage)
+      ? pickActiveDocument(documentList, usage.activeDocumentId)
       : null;
-    const documentList = withWorkspace
-      ? await listDocuments("user", session.user.id)
-      : [];
 
     return {
       type: "user",
@@ -363,13 +329,15 @@ export async function resolveActor(
     resolvedGuestId = fingerprintMatch?.ownerId ?? crypto.randomUUID();
   }
 
-  const usage = await ensureUsage("guest", resolvedGuestId, fingerprintHash);
+  const [usage, documentList] = await Promise.all([
+    ensureUsage("guest", resolvedGuestId, fingerprintHash),
+    withWorkspace
+      ? listDocuments("guest", resolvedGuestId)
+      : Promise.resolve([]),
+  ]);
   const activeDocument = withWorkspace
-    ? await resolveActiveDocument("guest", resolvedGuestId, usage)
+    ? pickActiveDocument(documentList, usage.activeDocumentId)
     : null;
-  const documentList = withWorkspace
-    ? await listDocuments("guest", resolvedGuestId)
-    : [];
 
   return {
     type: "guest",
@@ -858,7 +826,7 @@ export async function syncDocumentStatus(
   actor: ActorContext,
   documentId: string
 ): Promise<DocumentSummary> {
-  await assertDocumentOwnership(actor, documentId);
+  const existing = await assertDocumentOwnership(actor, documentId);
 
   const { response: backendResponse, result } =
     await requestBackend<BackendStatusResponse>(`/documents/${documentId}`, {
@@ -870,16 +838,28 @@ export async function syncDocumentStatus(
     throw new Error(result.detail ?? "Could not fetch document status.");
   }
 
-  const [updated] = await db
-    .update(documents)
-    .set({
-      status: result.status,
-      fileName: result.file_name,
-      chunksIndexed: result.chunks_indexed ?? null,
-      updatedAt: new Date(),
-    })
-    .where(eq(documents.documentId, documentId))
-    .returning();
+  const chunksIndexed = result.chunks_indexed ?? null;
+  const changed =
+    existing.status !== result.status ||
+    existing.fileName !== result.file_name ||
+    existing.chunksIndexed !== chunksIndexed;
+
+  // Polling hits this on every tick; skip the write when the backend already
+  // matches the row so a 1s poll costs one query instead of two.
+  const updated = changed
+    ? (
+        await db
+          .update(documents)
+          .set({
+            status: result.status,
+            fileName: result.file_name,
+            chunksIndexed,
+            updatedAt: new Date(),
+          })
+          .where(eq(documents.documentId, documentId))
+          .returning()
+      )[0]
+    : existing;
 
   return {
     ...withBackendSource(

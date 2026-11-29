@@ -55,7 +55,11 @@ export async function POST(request: Request) {
     const message =
       error instanceof Error ? error.message : "Could not send the message.";
     const status =
-      /all 3 guest chats|not found for this workspace/i.test(message) ? 403 : 500;
+      /all 3 guest chats|not found for this workspace/i.test(message)
+        ? 403
+        : /credits or budget|rate limit/i.test(message)
+          ? 503
+          : 500;
 
     return NextResponse.json({ detail: message }, { status });
   }

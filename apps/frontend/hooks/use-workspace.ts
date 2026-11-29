@@ -12,6 +12,32 @@ import {
 type ErrorResponse = { detail?: string };
 
 /**
+ * Collapse concurrent snapshot requests (React StrictMode double-mounts in dev,
+ * plus overlapping refreshes) into one network call.
+ */
+let inFlightWorkspace: Promise<WorkspaceState> | null = null;
+
+function fetchWorkspaceSnapshot(): Promise<WorkspaceState> {
+  if (!inFlightWorkspace) {
+    inFlightWorkspace = (async () => {
+      const response = await fetch("/api/workspace", { cache: "no-store" });
+      const result =
+        ((await response.json()) as WorkspaceState & ErrorResponse) ?? {};
+
+      if (!response.ok) {
+        throw new Error(result.detail ?? "Could not load workspace.");
+      }
+
+      return result;
+    })().finally(() => {
+      inFlightWorkspace = null;
+    });
+  }
+
+  return inFlightWorkspace;
+}
+
+/**
  * Workspace snapshots do not carry generated insights. Keep the details we
  * already fetched for the same document instead of clobbering them on refresh.
  */
@@ -59,13 +85,7 @@ export function useWorkspace() {
     setIsWorkspaceLoading(true);
 
     try {
-      const response = await fetch("/api/workspace", { cache: "no-store" });
-      const result =
-        ((await response.json()) as WorkspaceState & ErrorResponse) ?? {};
-
-      if (!response.ok) {
-        throw new Error(result.detail ?? "Could not load workspace.");
-      }
+      const result = await fetchWorkspaceSnapshot();
 
       setWorkspace(result);
       setDocument((current) =>
