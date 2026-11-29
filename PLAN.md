@@ -3,22 +3,29 @@
 > Ordered by impact / risk. Do Phase 0-1 first, Phase 2-3 next, Phase 4 later.
 > Stack: `apps/frontend` (Next.js 16 + Better-Auth + Drizzle + Neon) + `apps/backend` (FastAPI + LangChain + pgvector + Mistral).
 >
-> Status: Phases 0, 1, 2, and 2.5 are done. In Phase 3, OCR (3.2), pgvector
-> storage (3.1), hybrid retrieval + query rewriting (3.3), the eval harness
-> (3.5), semantic chunking (3.4), multi-format import (3.6), and trustworthy
-> reliability / real-world eval corpus & self-healing watchdog (3.7) are done.
+> Status: Phases 0, 1, 2, 2.5, and 3 are **done** (Phase 3.7 merged 2026-11-21).
+> The feature build is complete; the next focus is **stability** (Phase 4),
+> not monetization. Paid plans / growth work is deferred to Phase 5 and should
+> not start until Phase 4's exit criteria are met.
 > A latency pass (2026-11-08) made `ready` available before insights, opened
 > PDF previews during indexing, forwarded byte ranges, and pooled backend DB
 > connections. A reliability pass added stalled-index detection + auto-recovery
 > watchdog, delete-during-index protection, latest-message pagination, per-owner
 > rate limits, and a readiness probe.
 
-## Current pain points (why this order)
+## Current pain points (why stability comes next)
 
-1. Backend is open + stateful on local disk — will break/leak on Railway.
-2. Chat is blocking (no streaming), no history persistence, single-doc only.
-3. `pdf-chat-shell.tsx` (~780 lines) owns everything — hard to extend.
-4. RAG is baseline: PyPDF-only, no OCR, no hybrid search, no evals.
+1. No end-to-end or load testing — every feature is covered by unit tests, but
+   nobody has proven the real upload → index → chat → delete flow under load.
+2. Deployment is documented and CI-tested, but no staging environment has been
+   smoke-tested from the repo; failure recovery (restart mid-index, Neon blip,
+   Mistral 429) is only unit-tested.
+3. `pdf-chat-shell.tsx` is ~915 lines even after the hooks split — still the
+   riskiest file to change.
+4. Legacy artifacts (`chroma_db/`, `.venv.broken-*`) and stale docs make the
+   repo harder to reason about after the pgvector migration.
+5. No request tracing across frontend → backend, and no alerting on stalled or
+   failed documents.
 
 ---
 
@@ -93,30 +100,52 @@ retrieval tuning, then storage scale.
 | 3.6 | Support DOCX/TXT/MD + URL import | PDF-only limits adoption | ✅ `app/services/loaders.py`, `url_import.py`, `documents.py` |
 | 3.7 | Real-world eval corpus + self-healing indexing watchdog | Stalls on deploy/restart; real uploads have tables/scans/DOCX | ✅ `scripts/rag_eval.py`, `app/services/documents.py`, `store.py`, `main.py` |
 
-## Phase 4 — Growth / monetization (LAST)
+## Phase 4 — Stability & hardening (NEXT, ~1-2 weeks)
+
+Goal: make the current feature set boringly reliable before adding anything new.
+No new user-facing features in this phase.
+
+| # | Task | Why now | Touches |
+|---|------|---------|---------|
+| 4.1 | Finish the frontend split: `pdf-chat-shell.tsx` → container + `document-panel` / `chat-panel` / `composer` | 915 lines is the top regression risk for every future change | `components/pdf-chat-shell.tsx`, `components/` |
+| 4.2 | End-to-end tests (Playwright): signup → upload PDF/DOCX/TXT/URL → index → stream chat → citations → delete → refresh history | Unit tests do not prove the real flows work together | `apps/frontend/e2e/`, CI |
+| 4.3 | Soak/load test: N concurrent uploads + chats, watch memory, DB connections, index queue, SSE latency | Catches leaks and pool exhaustion before users do | `scripts/`, Railway staging |
+| 4.4 | Failure drills: restart backend mid-index, kill DB connection, simulate Mistral 429/timeout, full disk, watchdog auto-retry; assert no orphaned/duplicate chunks | The watchdog is only unit-tested today | `app/services/documents.py`, `store.py` |
+| 4.5 | Data safety: verify Neon backup/restore, reindex script on a copy, deletion removes files + chunks + messages; document rollback | Vector data is the one thing that cannot be rebuilt for free | `scripts/reindex_documents.py`, `DEPLOY.md` |
+| 4.6 | Observability: request ID from frontend → backend, structured logs, Sentry breadcrumbs, alert on stalled/failed documents and 5xx rate | Today failures are silent until a user reports them | `app/observability.py`, `lib/server/workspace.ts`, Sentry |
+| 4.7 | Staging deployment: deploy a staging FE+BE, run the 4.2 smoke suite against it, confirm the full env matrix and secret rotation | "Deployable" is documented, not proven | `DEPLOY.md`, Vercel + Railway |
+| 4.8 | Repo hygiene: delete `chroma_db/` + `.venv.broken-*`, update pinned deps, run migrations on a DB copy, document rollback | Removes post-Phase-3 confusion and upgrade risk | repo root, `requirements.txt`, `drizzle/` |
+| 4.9 | Security pass: secret rotation path, CORS review, burst-test rate limits, upload fuzzing, URL-import SSRF review | Cheap now, expensive after a real incident | `app/security.py`, `url_import.py`, `rate-limit.ts` |
+
+Exit criteria: e2e suite green in CI, a staging deploy that survives the failure
+drills, no unexplained failed/stalled documents after a 24h soak, and rollback
+documented. Only then start Phase 5.
+
+## Phase 5 — Growth / monetization (LATER)
+
+Do not start until Phase 4 exit criteria are met.
 
 | # | Task | Depends on |
 |---|------|------------|
-| 4.1 | Stripe: Pro tier (unlimited docs/chats), usage gating via existing `usage_subject` table | Phases 0-2 |
-| 4.2 | Shareable public chat links + export to MD/PDF | 1.3, 2.2 |
-| 4.3 | Team workspaces, API keys | 2.1, 0.2 |
-| 4.4 | Analytics (PostHog), guest→user conversion funnel, PWA/mobile polish | 1.x |
+| 5.1 | Stripe: Pro tier (unlimited docs/chats), usage gating via existing `usage_subject` table | Phase 4 |
+| 5.2 | Shareable public chat links + export to MD/PDF | 1.3, 2.2 |
+| 5.3 | Team workspaces, API keys | 2.1, 0.2 |
+| 5.4 | Analytics (PostHog), guest→user conversion funnel, PWA/mobile polish | 1.x |
 
 ---
 
 ## Recommended build order (TL;DR)
 
 ```
-Week 1:  0.1 → 0.2 → 0.3 → 0.4 → 0.5
-Week 2:  1.1 → 1.2 → 1.3
-Week 3:  1.4 → 1.5 → 0.6 (refactor while adding sidebar)
-Week 4+: 2.1 → 2.2 → 2.3 → 2.4
-Done:    2.5 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7
-Next:    4.1
+Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7
+Now:     4.1 → 4.2 → 4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
+Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 
 ## What NOT to do yet
 
+* Don't add billing, share links, teams, or analytics until Phase 4 is green —
+  stability work is cheaper before there are paying users to break.
 * Don't add more LLM providers — Mistral-only keeps evals simple.
 * Don't add i18n / theming system — single theme toggle is enough until retention.
 * Don't self-host embeddings — Mistral embeddings + pgvector is enough scale for now.
