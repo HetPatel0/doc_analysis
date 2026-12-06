@@ -16,16 +16,10 @@ import {
 
 import { authClient } from "@/lib/auth-client";
 import { toErrorMessage } from "@/lib/errors";
-import {
-  SUPPORTED_UPLOAD_ACCEPT,
-  importDocumentFromUrl,
-  uploadDocumentWithProgress,
-  validateUploadFile,
-} from "@/lib/upload";
+import { SUPPORTED_UPLOAD_ACCEPT } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import {
   GUEST_CHAT_LIMIT,
-  hasDocumentInsights,
   type Citation,
   type DocumentSummary,
 } from "@/lib/workspace-types";
@@ -39,10 +33,9 @@ import { ScrollArea } from "@/components/scroll-area";
 import { UrlImportDialog } from "@/components/url-import-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useChat } from "@/hooks/use-chat";
+import { useDocumentLifecycle } from "@/hooks/use-document-lifecycle";
 import { useTheme } from "@/hooks/use-theme";
 import { useWorkspace } from "@/hooks/use-workspace";
-
-type ErrorResponse = { detail?: string };
 
 const starterPrompts = [
   "Summarize this document",
@@ -62,7 +55,6 @@ export default function PdfChatShell() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesViewportRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
-  const detailsFetchedRef = useRef<string | null>(null);
 
   const { theme, toggleTheme } = useTheme();
   const workspace = useWorkspace();
@@ -70,12 +62,7 @@ export default function PdfChatShell() {
   const [authMode, setAuthMode] = useState<AuthMode>("sign-in");
   const [showAuthForm, setShowAuthForm] = useState(false);
   const [showUrlImport, setShowUrlImport] = useState(false);
-  const [isPreparing, setIsPreparing] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(
-    null
-  );
-  const [retryingDocumentId, setRetryingDocumentId] = useState<string | null>(
     null
   );
   const [viewer, setViewer] = useState<{
@@ -112,6 +99,22 @@ export default function PdfChatShell() {
   });
 
   const document = workspace.document;
+  const {
+    isPreparing,
+    uploadProgress,
+    retryingDocumentId,
+    uploadFile: handleUpload,
+    importUrl: handleImportUrl,
+    retryDocument: handleRetryDocument,
+  } = useDocumentLifecycle({
+    document,
+    setDocument: workspace.setDocument,
+    refreshWorkspace: workspace.refresh,
+    onStatusMessage: chat.appendAssistant,
+    onGuestLimitReached: () => setShowAuthForm(true),
+    onReady: scrollMessagesToBottom,
+  });
+
   const documents = workspace.workspace?.documents ?? [];
   const isAuthenticated = workspace.workspace?.viewer.isAuthenticated ?? false;
   const userEmail = workspace.workspace?.viewer.email ?? null;
@@ -154,107 +157,6 @@ export default function PdfChatShell() {
   const viewerPage = viewer.documentId === activeDocumentId ? viewer.page : 1;
   const viewerChunk =
     viewer.documentId === activeDocumentId ? viewer.chunk : null;
-  const setDocument = workspace.setDocument;
-
-  useEffect(() => {
-    if (!activeDocumentId || document?.status !== "ready") {
-      return;
-    }
-    if (detailsFetchedRef.current === activeDocumentId) {
-      return;
-    }
-    detailsFetchedRef.current = activeDocumentId;
-
-    let cancelled = false;
-
-    async function loadDocumentDetails() {
-      try {
-        // `ready` is written before the optional insights call, so keep
-        // re-fetching until the backend reports enrichment finished.
-        for (let attempt = 0; attempt < 40; attempt += 1) {
-          const response = await fetch(`/api/documents/${activeDocumentId}`, {
-            cache: "no-store",
-          });
-          const result =
-            ((await response.json()) as DocumentSummary & ErrorResponse) ?? {};
-
-          if (cancelled) {
-            return;
-          }
-
-          if (!response.ok || !result.documentId) {
-            detailsFetchedRef.current = null;
-            return;
-          }
-
-          setDocument(result);
-
-          // The backend tells us definitively when enrichment is done;
-          // fall back to the payload when talking to an older backend.
-          if (result.insightsStatus && result.insightsStatus !== "pending") {
-            return;
-          }
-          if (!result.insightsStatus && hasDocumentInsights(result)) {
-            return;
-          }
-
-          const delay = attempt < 10 ? 1000 : 3000;
-          await new Promise((resolve) => setTimeout(resolve, delay));
-          if (cancelled) {
-            return;
-          }
-        }
-
-        // No insights after the retry window: let a later event try again.
-        detailsFetchedRef.current = null;
-      } catch {
-        // Insights are optional; keep the chat usable if this fails.
-        if (!cancelled) {
-          detailsFetchedRef.current = null;
-        }
-      }
-    }
-
-    void loadDocumentDetails();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeDocumentId, document?.status, setDocument]);
-
-  // A document restored from a workspace snapshot may still say queued/indexing
-  // from a previous session. Ask the backend once so a crashed indexing run
-  // surfaces as stalled (and gets a retry button) instead of spinning forever.
-  useEffect(() => {
-    if (
-      !activeDocumentId ||
-      (document?.status !== "queued" && document?.status !== "indexing") ||
-      document?.stalled
-    ) {
-      return;
-    }
-
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const response = await fetch(`/api/documents/${activeDocumentId}`, {
-          cache: "no-store",
-        });
-        const result =
-          ((await response.json()) as DocumentSummary & ErrorResponse) ?? {};
-        if (!cancelled && response.ok && result.documentId) {
-          setDocument(result);
-        }
-      } catch {
-        // Keep the workspace state; the upload poll or a manual retry can
-        // still recover it.
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeDocumentId, document?.status, document?.stalled, setDocument]);
 
   function setViewerPage(page: number) {
     setViewer({ documentId: activeDocumentId, page, chunk: null });
@@ -279,119 +181,6 @@ export default function PdfChatShell() {
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
 
     shouldAutoScrollRef.current = distanceFromBottom < 96;
-  }
-
-  async function pollDocumentStatus(documentId: string) {
-    for (let attempt = 0; attempt < 90; attempt += 1) {
-      // Poll fast while indexing usually finishes in seconds, then back off.
-      const delay = attempt < 10 ? 1000 : attempt < 30 ? 2000 : 5000;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-
-      const response = await fetch(`/api/documents/${documentId}`, {
-        cache: "no-store",
-      });
-      const result =
-        ((await response.json()) as DocumentSummary & ErrorResponse) ?? {};
-
-      if (!response.ok || !result.documentId) {
-        throw new Error(result.detail ?? "Could not fetch document status.");
-      }
-
-      workspace.setDocument(result);
-
-      if (result.stalled) {
-        // Leave the document in place so the pane can offer a retry; do not
-        // refresh, because workspace snapshots do not carry the stalled flag.
-        chat.appendAssistant(
-          'Indexing stopped making progress. Use "Retry indexing" in the document pane.'
-        );
-        return;
-      }
-
-      if (result.status === "ready") {
-        await workspace.refresh().catch(() => undefined);
-        chat.appendAssistant(
-          `The document is ready. Indexed ${result.chunksIndexed ?? 0} chunks from "${result.fileName}".`
-        );
-        return;
-      }
-
-      if (result.status === "failed") {
-        throw new Error("Document indexing failed. Please try another document.");
-      }
-    }
-
-    throw new Error("Indexing is taking too long. Please try again shortly.");
-  }
-
-  async function handleUpload(file: File) {
-    const validationError = validateUploadFile(file);
-    if (validationError) {
-      chat.appendAssistant(validationError);
-      return;
-    }
-
-    setIsPreparing(true);
-    setUploadProgress(0);
-    shouldAutoScrollRef.current = true;
-
-    try {
-      const result = await uploadDocumentWithProgress(file, setUploadProgress);
-
-      if (!result.document) {
-        throw new Error("Could not upload the document.");
-      }
-
-      workspace.setDocument(result.document);
-      await workspace.refresh().catch(() => undefined);
-      await pollDocumentStatus(result.document.documentId);
-      scrollMessagesToBottom();
-    } catch (error) {
-      const message = toErrorMessage(error, "Could not upload the document.");
-      chat.appendAssistant(message);
-
-      if (/guest mode/i.test(message)) {
-        setShowAuthForm(true);
-      }
-    } finally {
-      setIsPreparing(false);
-      setUploadProgress(0);
-    }
-  }
-
-  /** Returns an error message for the dialog, or null once indexing is queued. */
-  async function handleImportUrl(url: string): Promise<string | null> {
-    if (isPreparing) {
-      return "Another document is still being added.";
-    }
-
-    setIsPreparing(true);
-    shouldAutoScrollRef.current = true;
-
-    try {
-      const result = await importDocumentFromUrl(url);
-
-      if (!result.document) {
-        return "Could not import that page.";
-      }
-
-      workspace.setDocument(result.document);
-      await workspace.refresh().catch(() => undefined);
-      await pollDocumentStatus(result.document.documentId);
-      scrollMessagesToBottom();
-      return null;
-    } catch (error) {
-      const message = toErrorMessage(error, "Could not import that page.");
-      chat.appendAssistant(message);
-
-      if (/guest mode/i.test(message)) {
-        setShowAuthForm(true);
-      }
-
-      return message;
-    } finally {
-      setIsPreparing(false);
-    }
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -426,40 +215,6 @@ export default function PdfChatShell() {
       );
     } finally {
       setDeletingDocumentId(null);
-    }
-  }
-
-  async function handleRetryDocument() {
-    const documentId = document?.documentId;
-    if (!documentId || retryingDocumentId) {
-      return;
-    }
-
-    setRetryingDocumentId(documentId);
-    detailsFetchedRef.current = null;
-
-    try {
-      const response = await fetch(`/api/documents/${documentId}/retry`, {
-        method: "POST",
-      });
-      const result =
-        ((await response.json()) as DocumentSummary & ErrorResponse) ?? {};
-
-      if (!response.ok || !result.documentId) {
-        throw new Error(result.detail ?? "Could not retry indexing.");
-      }
-
-      setDocument({ ...result, stalled: false });
-      await workspace.refresh().catch(() => undefined);
-      chat.appendAssistant(`Retrying indexing for "${result.fileName}".`);
-      await pollDocumentStatus(documentId);
-      scrollMessagesToBottom();
-    } catch (error) {
-      chat.appendAssistant(
-        toErrorMessage(error, "Could not retry indexing.")
-      );
-    } finally {
-      setRetryingDocumentId(null);
     }
   }
 
