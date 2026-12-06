@@ -1,37 +1,33 @@
 import { NextResponse } from "next/server";
 
-import {
-  applyActorCookies,
-  getDocumentFileForActor,
-  resolveActor,
-} from "@/lib/server/workspace";
+import { withWorkspaceRoute } from "@/lib/server/route";
+import { getDocumentFileForActor } from "@/lib/server/workspace";
 
 export const runtime = "nodejs";
 
-type RouteContext = { params: Promise<{ documentId: string }> };
+const FORWARDED_HEADERS = [
+  "content-type",
+  "content-length",
+  "content-range",
+  "accept-ranges",
+  "content-disposition",
+  "etag",
+  "last-modified",
+  "cache-control",
+] as const;
 
-export async function GET(request: Request, context: RouteContext) {
-  try {
-    const actor = await resolveActor(request, { withWorkspace: false });
-    const { documentId } = await context.params;
+export const GET = withWorkspaceRoute<{ documentId: string }>(
+  {},
+  async ({ request, actor, params }) => {
     const file = await getDocumentFileForActor(
       actor,
-      documentId,
+      params.documentId,
       request.headers.get("range"),
       request.headers.get("if-range")
     );
 
     const headers = new Headers();
-    for (const name of [
-      "content-type",
-      "content-length",
-      "content-range",
-      "accept-ranges",
-      "content-disposition",
-      "etag",
-      "last-modified",
-      "cache-control",
-    ]) {
+    for (const name of FORWARDED_HEADERS) {
       const value = file.headers.get(name);
       if (value) {
         headers.set(name, value);
@@ -53,15 +49,6 @@ export async function GET(request: Request, context: RouteContext) {
       headers.set("cache-control", "private, max-age=3600");
     }
 
-    return applyActorCookies(
-      actor,
-      new NextResponse(file.body, { status: file.status, headers })
-    );
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not load the document.";
-    const status = /not found for this workspace/i.test(message) ? 403 : 500;
-
-    return NextResponse.json({ detail: message }, { status });
+    return new NextResponse(file.body, { status: file.status, headers });
   }
-}
+);

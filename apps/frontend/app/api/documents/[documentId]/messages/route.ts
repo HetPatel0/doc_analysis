@@ -1,44 +1,34 @@
 import { NextResponse } from "next/server";
 
+import { withWorkspaceRoute } from "@/lib/server/route";
 import {
-  applyActorCookies,
   listMessagesForActor,
-  resolveActor,
   saveMessageForActor,
 } from "@/lib/server/workspace";
 
 export const runtime = "nodejs";
 
-type RouteContext = { params: Promise<{ documentId: string }> };
+type DocumentParams = { documentId: string };
 
-export async function GET(request: Request, context: RouteContext) {
-  try {
-    const actor = await resolveActor(request, { withWorkspace: false });
-    const { documentId } = await context.params;
-    const response = NextResponse.json({
-      messages: await listMessagesForActor(actor, documentId),
+export const GET = withWorkspaceRoute<DocumentParams>(
+  {},
+  async ({ actor, params }) => {
+    return NextResponse.json({
+      messages: await listMessagesForActor(actor, params.documentId),
     });
-    return applyActorCookies(actor, response);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not load messages.";
-    const status = /not found for this workspace/i.test(message) ? 403 : 500;
-
-    return NextResponse.json({ detail: message }, { status });
   }
-}
+);
 
-export async function POST(request: Request, context: RouteContext) {
-  try {
-    const actor = await resolveActor(request, { withWorkspace: false });
-    const { documentId } = await context.params;
-    const body = (await request.json()) as {
+export const POST = withWorkspaceRoute<DocumentParams>(
+  {},
+  async ({ request, actor, params }) => {
+    const body = (await request.json().catch(() => null)) as {
       role?: string;
       content?: string;
-    };
+    } | null;
 
     if (
-      (body.role !== "user" && body.role !== "assistant") ||
+      (body?.role !== "user" && body?.role !== "assistant") ||
       !body.content?.trim()
     ) {
       return NextResponse.json(
@@ -47,20 +37,13 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const response = NextResponse.json({
+    return NextResponse.json({
       message: await saveMessageForActor(
         actor,
-        documentId,
+        params.documentId,
         body.role,
         body.content
       ),
     });
-    return applyActorCookies(actor, response);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not save message.";
-    const status = /not found for this workspace/i.test(message) ? 403 : 500;
-
-    return NextResponse.json({ detail: message }, { status });
   }
-}
+);

@@ -145,25 +145,6 @@ export function useChat({
     };
   }, [document?.documentId]);
 
-  const persistAssistantReply = useCallback(
-    async (documentId: string, content: string) => {
-      if (!content.trim()) {
-        return;
-      }
-
-      try {
-        await fetch(`/api/documents/${documentId}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ role: "assistant", content }),
-        });
-      } catch (error) {
-        reportError(error, { scope: "useChat.persistAssistantReply" });
-      }
-    },
-    []
-  );
-
   const handleSend = useCallback(
     async (overridePrompt?: string) => {
       const activeDocument = document;
@@ -192,7 +173,6 @@ export function useChat({
       onStreamUpdate?.();
 
       let streamedChars = 0;
-      let streamedAnswer = "";
 
       try {
         const response = await fetch("/api/documents/chat/stream", {
@@ -247,7 +227,6 @@ export function useChat({
             } else if (event === "token" && data) {
               const { token } = JSON.parse(data) as { token: string };
               streamedChars += token.length;
-              streamedAnswer += token;
               setMessages((current) =>
                 current.map((item) =>
                   item.id === assistantId
@@ -268,7 +247,6 @@ export function useChat({
             item.id === assistantId ? { ...item, streaming: false } : item
           )
         );
-        await persistAssistantReply(activeDocument.documentId, streamedAnswer);
         onStreamUpdate?.();
         onAfterSend?.();
       } catch (error) {
@@ -278,7 +256,6 @@ export function useChat({
               item.id === assistantId ? { ...item, streaming: false } : item
             )
           );
-          await persistAssistantReply(activeDocument.documentId, streamedAnswer);
           return;
         }
 
@@ -329,7 +306,6 @@ export function useChat({
       onAfterSend,
       onLimitReached,
       onStreamUpdate,
-      persistAssistantReply,
       prompt,
     ]
   );
