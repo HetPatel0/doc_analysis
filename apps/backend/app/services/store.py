@@ -19,7 +19,6 @@ suite can exercise the same interface without a database.
 from __future__ import annotations
 
 import json
-import math
 import threading
 from collections import defaultdict
 from contextlib import contextmanager
@@ -29,6 +28,7 @@ from typing import Any, Protocol
 from langchain_core.documents import Document
 
 from app.config import settings
+from app.services.primitives import cosine_similarity, ensure_utc
 
 STATUS_FIELDS = (
     "document_id",
@@ -137,6 +137,95 @@ def _status_row(
     }
 
 
+def _ensure_pg_schema(conn: Any, embedding_dim: int) -> None:
+    """Create pgvector extension, tables, and idempotent column migrations."""
+    dim = int(embedding_dim)
+    with conn.cursor() as cur:
+        cur.execute("create extension if not exists vector")
+        cur.execute(
+            """
+            create table if not exists document_index (
+                document_id text primary key,
+                file_name text not null,
+                source_kind text not null default 'pdf',
+                mime_type text not null default 'application/pdf',
+                status text not null,
+                chunks_indexed integer,
+                error text,
+                summary text,
+                key_points jsonb not null default '[]'::jsonb,
+                action_items jsonb not null default '[]'::jsonb,
+                quiz jsonb not null default '[]'::jsonb,
+                ocr_used boolean not null default false,
+                ocr_provider text,
+                insights_status text not null default 'pending',
+                updated_at timestamptz not null default now()
+            )
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists insights_status
+                text not null default 'pending'
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists source_kind
+                text not null default 'pdf'
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists mime_type
+                text not null default 'application/pdf'
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists index_attempts
+                integer not null default 0
+            """
+        )
+        cur.execute(
+            f"""
+            create table if not exists document_chunk (
+                id bigserial primary key,
+                document_id text not null,
+                chunk_index integer not null,
+                page_number integer,
+                start_index integer,
+                source_label text not null,
+                content text not null,
+                embedding vector({dim}) not null,
+                unique (document_id, chunk_index)
+            )
+            """
+        )
+        cur.execute(
+            """
+            alter table document_chunk
+                add column if not exists start_index integer
+            """
+        )
+        cur.execute(
+            """
+            create index if not exists document_chunk_document_idx
+                on document_chunk (document_id)
+            """
+        )
+        cur.execute(
+            """
+            create index if not exists document_chunk_embedding_idx
+                on document_chunk using hnsw (embedding vector_cosine_ops)
+            """
+        )
+
+
 class PostgresStore:
     """pgvector-backed store used in production and by the eval harness."""
 
@@ -228,94 +317,9 @@ class PostgresStore:
         with self._lock:
             if self._schema_ready:
                 return
-            dim = int(self._embedding_dim)
             # The extension must exist before pgvector's adapter can register.
-            with self._connect(register=False) as conn, conn.cursor() as cur:
-                cur.execute("create extension if not exists vector")
-                cur.execute(
-                    """
-                    create table if not exists document_index (
-                        document_id text primary key,
-                        file_name text not null,
-                        source_kind text not null default 'pdf',
-                        mime_type text not null default 'application/pdf',
-                        status text not null,
-                        chunks_indexed integer,
-                        error text,
-                        summary text,
-                        key_points jsonb not null default '[]'::jsonb,
-                        action_items jsonb not null default '[]'::jsonb,
-                        quiz jsonb not null default '[]'::jsonb,
-                        ocr_used boolean not null default false,
-                        ocr_provider text,
-                        insights_status text not null default 'pending',
-                        updated_at timestamptz not null default now()
-                    )
-                    """
-                )
-                # Existing deployments predate the insights/stale bookkeeping.
-                cur.execute(
-                    """
-                    alter table document_index
-                        add column if not exists insights_status
-                        text not null default 'pending'
-                    """
-                )
-                # Multi-format uploads (3.6) add the source kind and MIME type.
-                cur.execute(
-                    """
-                    alter table document_index
-                        add column if not exists source_kind
-                        text not null default 'pdf'
-                    """
-                )
-                cur.execute(
-                    """
-                    alter table document_index
-                        add column if not exists mime_type
-                        text not null default 'application/pdf'
-                    """
-                )
-                cur.execute(
-                    """
-                    alter table document_index
-                        add column if not exists index_attempts
-                        integer not null default 0
-                    """
-                )
-                cur.execute(
-                    f"""
-                    create table if not exists document_chunk (
-                        id bigserial primary key,
-                        document_id text not null,
-                        chunk_index integer not null,
-                        page_number integer,
-                        start_index integer,
-                        source_label text not null,
-                        content text not null,
-                        embedding vector({dim}) not null,
-                        unique (document_id, chunk_index)
-                    )
-                    """
-                )
-                cur.execute(
-                    """
-                    alter table document_chunk
-                        add column if not exists start_index integer
-                    """
-                )
-                cur.execute(
-                    """
-                    create index if not exists document_chunk_document_idx
-                        on document_chunk (document_id)
-                    """
-                )
-                cur.execute(
-                    """
-                    create index if not exists document_chunk_embedding_idx
-                        on document_chunk using hnsw (embedding vector_cosine_ops)
-                    """
-                )
+            with self._connect(register=False) as conn:
+                _ensure_pg_schema(conn, self._embedding_dim)
             self._schema_ready = True
 
     # -- status --------------------------------------------------------------
@@ -609,12 +613,13 @@ class MemoryStore:
         for s in self.statuses.values():
             if s.get("status") in {"queued", "indexing"}:
                 updated_at = s.get("updated_at")
-                if updated_at:
-                    if updated_at.tzinfo is None:
-                        updated_at = updated_at.replace(tzinfo=UTC)
-                    if updated_at < stale_before:
-                        results.append(dict(s))
+                if updated_at and ensure_utc(updated_at) < stale_before:
+                    results.append(dict(s))
         return results
+
+    def set_updated_at(self, document_id: str, updated_at: datetime) -> None:
+        if document_id in self.statuses:
+            self.statuses[document_id]["updated_at"] = updated_at
 
     @contextmanager
     def advisory_lock(self, lock_id: int):
@@ -635,14 +640,9 @@ class MemoryStore:
     def similarity_search(
         self, document_id: str, query_embedding: list[float], k: int
     ) -> list[Document]:
-        def cosine(a: list[float], b: list[float]) -> float:
-            dot = sum(x * y for x, y in zip(a, b, strict=True))
-            norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
-            return dot / norm if norm else 0.0
-
         ranked = sorted(
             self.chunks.get(document_id, []),
-            key=lambda item: cosine(item[1], query_embedding),
+            key=lambda item: cosine_similarity(item[1], query_embedding),
             reverse=True,
         )
         return [doc for doc, _ in ranked[:k]]

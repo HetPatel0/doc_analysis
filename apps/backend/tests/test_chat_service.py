@@ -28,7 +28,7 @@ def fake_store(monkeypatch):
         chat_service.deps, "get_embedding_model", lambda: FakeEmbeddings()
     )
     monkeypatch.setattr(
-        chat_service.documents, "ensure_document_exists", lambda document_id: None
+        chat_service.documents, "ensure_document_exists", lambda document_id, **_: None
     )
     return rag_store.get_store()
 
@@ -110,10 +110,11 @@ def test_chat_endpoint_returns_answer_with_sources(client, monkeypatch):
             return type("Msg", (), {"content": "It costs 9 USD."})()
 
     monkeypatch.setattr(
-        "app.routers.chat.chat_service.prepare_chat",
-        lambda request: ("prompt", ["p. 2"], [{"label": "p. 2", "page": 2, "chunk": None}]),
+        chat_service,
+        "prepare_chat",
+        lambda request, **_: ("prompt", ["p. 2"], [{"label": "p. 2", "page": 2, "chunk": None}]),
     )
-    monkeypatch.setattr("app.routers.chat.deps.get_llm", lambda: FakeLLM())
+    monkeypatch.setattr(chat_service.deps, "get_llm", lambda: FakeLLM())
 
     response = client.post(
         "/chat", json={"document_id": "doc", "message": "price?", "history": []}
@@ -132,10 +133,11 @@ def test_chat_stream_emits_sources_tokens_and_done(client, monkeypatch):
                 yield type("Chunk", (), {"content": token})()
 
     monkeypatch.setattr(
-        "app.routers.chat.chat_service.prepare_chat",
-        lambda request: ("prompt", ["p. 1"], [{"label": "p. 1", "page": 1, "chunk": None}]),
+        chat_service,
+        "prepare_chat",
+        lambda request, **_: ("prompt", ["p. 1"], [{"label": "p. 1", "page": 1, "chunk": None}]),
     )
-    monkeypatch.setattr("app.routers.chat.deps.get_llm", lambda: FakeLLM())
+    monkeypatch.setattr(chat_service.deps, "get_llm", lambda: FakeLLM())
 
     response = client.post(
         "/chat/stream", json={"document_id": "doc", "message": "hi", "history": []}
@@ -162,10 +164,11 @@ def test_chat_stream_reports_llm_errors(client, monkeypatch):
             yield  # pragma: no cover - keeps this a generator
 
     monkeypatch.setattr(
-        "app.routers.chat.chat_service.prepare_chat",
-        lambda request: ("prompt", [], []),
+        chat_service,
+        "prepare_chat",
+        lambda request, **_: ("prompt", [], []),
     )
-    monkeypatch.setattr("app.routers.chat.deps.get_llm", lambda: BrokenLLM())
+    monkeypatch.setattr(chat_service.deps, "get_llm", lambda: BrokenLLM())
 
     response = client.post(
         "/chat/stream", json={"document_id": "doc", "message": "hi", "history": []}

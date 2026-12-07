@@ -6,17 +6,26 @@ import shutil
 import threading
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
-from fastapi import HTTPException
+from typing import Any
+from urllib.parse import urlparse
+from uuid import uuid4
 
 from app import dependencies as deps
 from app.config import settings
 from app.observability import capture_exception
 from app.schemas import DocumentStatusResponse
-from app.services import chunking, insights, loaders, ocr, retrieval
-from app.services.store import get_store
+from app.services import chunking, formatting, insights, loaders, ocr, url_import
+from app.services.errors import (
+    ConflictError,
+    NotFoundError,
+    PayloadTooLargeError,
+    ValidationError,
+)
+from app.services.primitives import embed_batched, ensure_utc
+from app.services.store import Store, get_store
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +39,28 @@ _TOMBSTONE_TTL_SECONDS = 24 * 60 * 60
 # attempt to recover documents that are actively being indexed.
 _active_indexing: set[str] = set()
 _active_indexing_lock = threading.Lock()
+
+
+@dataclass(frozen=True)
+class QueuedDocument:
+    document_id: str
+    file_name: str
+    upload_path: Path
+    source_kind: str
+    mime_type: str
+    source_url: str | None = None
+
+    def to_response(self) -> dict[str, str]:
+        payload: dict[str, str] = {
+            "document_id": self.document_id,
+            "file_name": self.file_name,
+            "status": "queued",
+            "source_kind": self.source_kind,
+            "mime_type": self.mime_type,
+        }
+        if self.source_url is not None:
+            payload["source_url"] = self.source_url
+        return payload
 
 
 def is_indexing_active(document_id: str) -> bool:
@@ -46,16 +77,6 @@ def track_indexing(document_id: str):
     finally:
         with _active_indexing_lock:
             _active_indexing.discard(document_id)
-
-
-def get_legacy_vectorstore_path(document_id: str) -> Path:
-    """Pre-3.1 Chroma directory, kept only so deletes can clean up old data."""
-    return settings.vectorstores_dir / document_id
-
-
-def sanitize_file_name(raw_name: str | None, kind: str = loaders.PDF) -> str:
-    """Keep the historical entry point; formatting lives in ``loaders``."""
-    return loaders.sanitize_file_name(raw_name, kind)
 
 
 def write_document_status(
@@ -75,8 +96,9 @@ def write_document_status(
     ocr_provider: str | None = None,
     insights_status: str = "pending",
     index_attempts: int | None = None,
+    store: Store | None = None,
 ) -> None:
-    get_store().write_status(
+    (store or get_store()).write_status(
         document_id,
         file_name=file_name,
         status=status,
@@ -102,41 +124,168 @@ def find_uploaded_file(document_id: str) -> Path | None:
     return None
 
 
-def read_document_status(document_id: str) -> DocumentStatusResponse:
-    record = get_store().read_status(document_id)
+def read_document_status(
+    document_id: str, *, store: Store | None = None
+) -> DocumentStatusResponse:
+    record = (store or get_store()).read_status(document_id)
     if record is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
+        raise NotFoundError("Document not found.")
 
     updated_at = record.get("updated_at")
     stalled = False
     if record.get("status") in {"queued", "indexing"} and updated_at:
-        if updated_at.tzinfo is None:
-            updated_at = updated_at.replace(tzinfo=UTC)
-        age = (datetime.now(UTC) - updated_at).total_seconds()
+        age = (datetime.now(UTC) - ensure_utc(updated_at)).total_seconds()
         stalled = age > settings.index_stale_seconds
 
     return DocumentStatusResponse.model_validate({**record, "stalled": stalled})
 
 
-def ensure_document_exists(document_id: str) -> None:
-    status = read_document_status(document_id)
+def ensure_document_exists(
+    document_id: str, *, store: Store | None = None
+) -> None:
+    active_store = store or get_store()
+    status = read_document_status(document_id, store=active_store)
     if status.status == "failed":
-        raise HTTPException(
-            status_code=400, detail=status.error or "Document indexing failed."
-        )
+        raise ValidationError(status.error or "Document indexing failed.")
     if status.status != "ready":
-        raise HTTPException(
-            status_code=409, detail="Document is still being indexed."
+        raise ConflictError("Document is still being indexed.")
+    if active_store.count_chunks(document_id) == 0:
+        raise NotFoundError("Document index not found.")
+
+
+def get_document_file(
+    document_id: str, *, store: Store | None = None
+) -> tuple[Path, str, str]:
+    status = read_document_status(document_id, store=store)
+    upload_path = find_uploaded_file(document_id)
+    if upload_path is None:
+        raise NotFoundError("Document file not found.")
+    media_type = status.mime_type or loaders.mime_type_for(status.source_kind)
+    return upload_path, media_type, status.file_name
+
+
+def get_document_chunks(
+    document_id: str, *, store: Store | None = None
+) -> list[dict]:
+    active_store = store or get_store()
+    read_document_status(document_id, store=active_store)
+    return active_store.list_chunks(document_id)
+
+
+def enqueue_upload(
+    file_name: str | None,
+    content_type: str | None,
+    file_bytes: bytes,
+    *,
+    store: Store | None = None,
+) -> QueuedDocument:
+    kind = loaders.detect_kind(file_name, content_type)
+    if kind is None:
+        raise ValidationError(
+            "Unsupported file type. Upload a PDF, DOCX, TXT, or Markdown file."
         )
+    if not file_bytes:
+        raise ValidationError("Uploaded file is empty.")
+    if len(file_bytes) > settings.max_upload_bytes:
+        raise PayloadTooLargeError(
+            f"{loaders.label_for(kind)} exceeds the {settings.max_upload_mb}MB limit."
+        )
+    try:
+        loaders.validate_bytes(kind, file_bytes)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
 
-    if get_store().count_chunks(document_id) == 0:
-        raise HTTPException(status_code=404, detail="Document index not found.")
+    document_id = str(uuid4())
+    safe_name = loaders.sanitize_file_name(file_name, kind)
+    settings.ensure_storage_dirs()
+    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
+    mime_type = loaders.mime_type_for(kind)
+
+    upload_path.write_bytes(file_bytes)
+    write_document_status(
+        document_id,
+        file_name=safe_name,
+        status="queued",
+        source_kind=kind,
+        mime_type=mime_type,
+        store=store,
+    )
+    return QueuedDocument(
+        document_id=document_id,
+        file_name=safe_name,
+        upload_path=upload_path,
+        source_kind=kind,
+        mime_type=mime_type,
+    )
 
 
-def delete_document_files(document_id: str) -> None:
+def enqueue_url_import(
+    url: str, *, store: Store | None = None
+) -> QueuedDocument:
+    result = url_import.import_url(url)
+    document_id = str(uuid4())
+    base_name = result.title or urlparse(result.final_url).netloc or "imported-page"
+    safe_name = loaders.sanitize_file_name(f"{base_name}.txt", loaders.TXT)
+    settings.ensure_storage_dirs()
+    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
+    mime_type = loaders.mime_type_for(loaders.URL)
+
+    upload_path.write_text(result.text, encoding="utf-8")
+    write_document_status(
+        document_id,
+        file_name=safe_name,
+        status="queued",
+        source_kind=loaders.URL,
+        mime_type=mime_type,
+        store=store,
+    )
+    return QueuedDocument(
+        document_id=document_id,
+        file_name=safe_name,
+        upload_path=upload_path,
+        source_kind=loaders.URL,
+        mime_type=mime_type,
+        source_url=result.final_url,
+    )
+
+
+def queue_retry(
+    document_id: str, *, store: Store | None = None
+) -> QueuedDocument:
+    active_store = store or get_store()
+    status = read_document_status(document_id, store=active_store)
+    if status.status == "ready":
+        raise ConflictError("Document is already indexed.")
+    if status.status in {"queued", "indexing"} and not status.stalled:
+        raise ConflictError("Indexing is already in progress.")
+
+    upload_path = find_uploaded_file(document_id)
+    if upload_path is None:
+        raise NotFoundError("Document file not found.")
+
+    write_document_status(
+        document_id,
+        file_name=status.file_name,
+        status="queued",
+        source_kind=status.source_kind,
+        mime_type=status.mime_type,
+        store=active_store,
+    )
+    return QueuedDocument(
+        document_id=document_id,
+        file_name=status.file_name,
+        upload_path=upload_path,
+        source_kind=status.source_kind,
+        mime_type=status.mime_type,
+    )
+
+
+def delete_document_files(
+    document_id: str, *, store: Store | None = None
+) -> None:
     _remember_deleted(document_id)
-    get_store().delete_document(document_id)
-    shutil.rmtree(get_legacy_vectorstore_path(document_id), ignore_errors=True)
+    (store or get_store()).delete_document(document_id)
+    shutil.rmtree(settings.vectorstores_dir / document_id, ignore_errors=True)
     legacy_status = settings.vectorstores_dir / f"{document_id}.json"
     if legacy_status.exists():
         legacy_status.unlink()
@@ -145,36 +294,14 @@ def delete_document_files(document_id: str) -> None:
             upload_path.unlink()
 
 
-def list_document_chunks(document_id: str) -> list[dict]:
-    """Chunk positions for the text reader's citation anchors."""
-    return get_store().list_chunks(document_id)
-
-
-def _load_text_pages(upload_path: Path) -> tuple[list, int]:
-    """Return the PDF text layer; kept for callers/tests that import it."""
-    return loaders.load_document(upload_path, loaders.PDF)
-
-
-def _embed_chunks(texts: list[str]) -> list[list[float]]:
-    embedding_model = deps.get_embedding_model()
-    batch_size = max(1, settings.embedding_batch_size)
-    vectors: list[list[float]] = []
-    for start in range(0, len(texts), batch_size):
-        vectors.extend(embedding_model.embed_documents(texts[start : start + batch_size]))
-    if len(vectors) != len(texts):
-        raise ValueError(
-            f"expected {len(texts)} embeddings, the provider returned {len(vectors)}"
-        )
-    return vectors
+def delete_document(document_id: str, *, store: Store | None = None) -> None:
+    active_store = store or get_store()
+    read_document_status(document_id, store=active_store)
+    delete_document_files(document_id, store=active_store)
 
 
 def _remember_deleted(document_id: str) -> None:
-    """Remember a deletion so an in-flight indexing task cannot resurrect it.
-
-    Indexing runs as a FastAPI background task in this same process, so an
-    in-memory tombstone is enough for the initial write. The DB check in
-    ``_document_was_deleted`` covers the rest if the deletion lands mid-index.
-    """
+    """Remember a deletion so an in-flight indexing task cannot resurrect it."""
     now = time.monotonic()
     with _deleted_documents_lock:
         _deleted_documents[document_id] = now
@@ -189,16 +316,14 @@ def _recently_deleted(document_id: str) -> bool:
         return document_id in _deleted_documents
 
 
-def _document_was_deleted(document_id: str) -> bool:
-    """True when the status row vanished while indexing was running.
-
-    Deletes can land mid-indexing; without this check the final status write
-    would resurrect the row and leave orphan chunks behind.
-    """
+def _document_was_deleted(
+    document_id: str, *, store: Store | None = None
+) -> bool:
+    """True when the status row vanished while indexing was running."""
     if _recently_deleted(document_id):
         return True
     try:
-        return get_store().read_status(document_id) is None
+        return (store or get_store()).read_status(document_id) is None
     except Exception:
         # Never let bookkeeping hide a real indexing error.
         return False
@@ -210,13 +335,24 @@ def index_document(
     upload_path: Path,
     source_kind: str = loaders.PDF,
     mime_type: str | None = None,
+    *,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
 ) -> None:
     """Index one uploaded document, whatever its format."""
     if _recently_deleted(document_id):
         return
 
     with track_indexing(document_id):
-        _index_document(document_id, file_name, upload_path, source_kind, mime_type)
+        _index_document(
+            document_id,
+            file_name,
+            upload_path,
+            source_kind,
+            mime_type,
+            store=store,
+            embedding_model=embedding_model,
+        )
 
 
 def _index_document(
@@ -225,7 +361,11 @@ def _index_document(
     upload_path: Path,
     source_kind: str = loaders.PDF,
     mime_type: str | None = None,
+    *,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
 ) -> None:
+    active_store = store or get_store()
     kind = loaders.normalize_source_kind(source_kind)
     mime = mime_type or loaders.mime_type_for(kind)
     started = time.perf_counter()
@@ -235,6 +375,7 @@ def _index_document(
         status="indexing",
         source_kind=kind,
         mime_type=mime,
+        store=active_store,
     )
 
     load_seconds = ocr_seconds = chunk_seconds = 0.0
@@ -268,7 +409,7 @@ def _index_document(
             raise ValueError("The document did not contain readable text.")
 
         step = time.perf_counter()
-        chunks = chunking.split_documents(docs)
+        chunks = chunking.split_documents(docs, embedding_model=embedding_model)
         chunk_seconds = time.perf_counter() - step
 
         if not chunks:
@@ -281,32 +422,36 @@ def _index_document(
             )
 
         for chunk_index, chunk in enumerate(chunks):
-            page_number = retrieval.normalize_page_number(chunk.metadata)
+            page_number = formatting.normalize_page_number(chunk.metadata)
             chunk.metadata.update(
                 {
                     "document_id": document_id,
                     "file_name": file_name,
                     "chunk_index": chunk_index,
                     "page_number": page_number,
-                    "source_label": retrieval.source_label(
+                    "source_label": formatting.source_label(
                         {**chunk.metadata, "chunk_index": chunk_index}
                     ),
                 }
             )
 
         step = time.perf_counter()
-        embeddings = _embed_chunks([chunk.page_content for chunk in chunks])
+        embeddings = embed_batched(
+            [chunk.page_content for chunk in chunks],
+            embedding_model or deps.get_embedding_model(),
+            settings.embedding_batch_size,
+        )
         embed_seconds = time.perf_counter() - step
 
         step = time.perf_counter()
-        get_store().replace_chunks(document_id, chunks, embeddings)
+        active_store.replace_chunks(document_id, chunks, embeddings)
         store_seconds = time.perf_counter() - step
 
         # Chunks are searchable as soon as they are stored. Insights are a
         # second LLM call and must not hold chat (or the preview) hostage, so
         # mark the document ready now and patch the insights in afterwards.
-        if _document_was_deleted(document_id):
-            get_store().delete_document(document_id)
+        if _document_was_deleted(document_id, store=active_store):
+            active_store.delete_document(document_id)
             return
         write_document_status(
             document_id,
@@ -317,11 +462,12 @@ def _index_document(
             chunks_indexed=len(chunks),
             ocr_used=ocr_used,
             ocr_provider=ocr_provider,
+            store=active_store,
         )
     except Exception as exc:
         capture_exception(exc)
-        if _document_was_deleted(document_id):
-            get_store().delete_document(document_id)
+        if _document_was_deleted(document_id, store=active_store):
+            active_store.delete_document(document_id)
             return
         write_document_status(
             document_id,
@@ -331,6 +477,7 @@ def _index_document(
             mime_type=mime,
             error=str(exc),
             insights_status="unavailable",
+            store=active_store,
         )
         logger.info(
             "index %s failed in %.2fs after load=%.2fs ocr=%.2fs chunk=%.2fs "
@@ -348,7 +495,6 @@ def _index_document(
 
     # Best-effort enrichment. A failure here (including the status patch) must
     # never turn a searchable document into a failed one.
-    insights_seconds = 0.0
     step = time.perf_counter()
     try:
         document_insights = insights.generate_insights(chunks)
@@ -361,8 +507,8 @@ def _index_document(
         document_insights.get(key)
         for key in ("summary", "key_points", "action_items", "quiz")
     )
-    if _document_was_deleted(document_id):
-        get_store().delete_document(document_id)
+    if _document_was_deleted(document_id, store=active_store):
+        active_store.delete_document(document_id)
         return
     try:
         write_document_status(
@@ -375,6 +521,7 @@ def _index_document(
             ocr_used=ocr_used,
             ocr_provider=ocr_provider,
             insights_status="ready" if has_insights else "unavailable",
+            store=active_store,
             **document_insights,
         )
     except Exception as exc:
@@ -410,25 +557,17 @@ def index_pdf(document_id: str, file_name: str, upload_path: Path) -> None:
 INDEX_WATCHDOG_LOCK_ID = 829471923
 
 
-def recover_stalled_documents() -> list[str]:
-    """Find queued/indexing documents older than index_stale_seconds and retry them.
-
-    Guards:
-    1. Postgres advisory lock: only one backend instance runs recovery.
-    2. Active tasks: documents currently indexing in this process are skipped.
-    3. Deleted tombstones: recently deleted documents are skipped.
-    4. Max attempts: documents exceeding index_max_attempts are marked failed.
-    5. Missing file: if the uploaded file is gone from disk, marked failed.
-    """
-    store = get_store()
+def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
+    """Find queued/indexing documents older than index_stale_seconds and retry them."""
+    active_store = store or get_store()
     recovered: list[str] = []
 
-    with store.advisory_lock(INDEX_WATCHDOG_LOCK_ID) as acquired:
+    with active_store.advisory_lock(INDEX_WATCHDOG_LOCK_ID) as acquired:
         if not acquired:
             return recovered
 
         cutoff = datetime.now(UTC) - timedelta(seconds=settings.index_stale_seconds)
-        stalled_list = store.list_stalled(cutoff)
+        stalled_list = active_store.list_stalled(cutoff)
         for item in stalled_list:
             doc_id = item["document_id"]
             if is_indexing_active(doc_id) or _recently_deleted(doc_id):
@@ -451,9 +590,13 @@ def recover_stalled_documents() -> list[str]:
                     status="failed",
                     source_kind=source_kind,
                     mime_type=mime_type,
-                    error=f"Indexing stalled and exceeded maximum retry attempts ({settings.index_max_attempts}).",
+                    error=(
+                        "Indexing stalled and exceeded maximum retry attempts "
+                        f"({settings.index_max_attempts})."
+                    ),
                     insights_status="unavailable",
                     index_attempts=attempts,
+                    store=active_store,
                 )
                 continue
 
@@ -472,6 +615,7 @@ def recover_stalled_documents() -> list[str]:
                     error="Uploaded document file could not be found for retry.",
                     insights_status="unavailable",
                     index_attempts=attempts,
+                    store=active_store,
                 )
                 continue
 
@@ -489,6 +633,7 @@ def recover_stalled_documents() -> list[str]:
                 source_kind=source_kind,
                 mime_type=mime_type,
                 index_attempts=attempts,
+                store=active_store,
             )
             threading.Thread(
                 target=index_document,

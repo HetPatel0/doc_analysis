@@ -366,4 +366,6 @@ def test_health_is_not_auth_guarded(client, api_secret):
     ],
 )
 def test_sanitize_file_name(raw, expected):
-    assert documents.sanitize_file_name(raw) == expected
+    from app.services import loaders
+
+    assert loaders.sanitize_file_name(raw) == expected

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from app.schemas import ChatRequest
+from app.services import formatting as f
+from app.services import query_rewrite as qr
 from app.services import retrieval as r
 from langchain_core.documents import Document
 
@@ -15,20 +17,20 @@ def doc(text: str, page: int | None = None, chunk: int | None = None) -> Documen
 
 
 def test_normalize_page_number_handles_pypdf_zero_index():
-    assert r.normalize_page_number({"page": 0}) == 1
-    assert r.normalize_page_number({"page": "3"}) == 4
-    assert r.normalize_page_number({"page": "not-a-page"}) is None
-    assert r.normalize_page_number({}) is None
+    assert f.normalize_page_number({"page": 0}) == 1
+    assert f.normalize_page_number({"page": "3"}) == 4
+    assert f.normalize_page_number({"page": "not-a-page"}) is None
+    assert f.normalize_page_number({}) is None
 
 
 def test_source_label_prefers_explicit_page_number():
-    assert r.source_label({"page_number": 4, "chunk_index": 2}) == "p. 4, chunk 3"
-    assert r.source_label({"page": 1}) == "p. 2"
-    assert r.source_label({}) == "document"
+    assert f.source_label({"page_number": 4, "chunk_index": 2}) == "p. 4, chunk 3"
+    assert f.source_label({"page": 1}) == "p. 2"
+    assert f.source_label({}) == "document"
 
 
 def test_format_context_labels_blocks_and_dedupes_sources():
-    context, sources = r.format_context(
+    context, sources = f.format_context(
         [doc("alpha", page=1, chunk=0), doc("beta", page=1, chunk=1)]
     )
     assert "[p. 1, chunk 1]\nalpha" in context
@@ -36,7 +38,7 @@ def test_format_context_labels_blocks_and_dedupes_sources():
 
 
 def test_build_citations_dedupes_and_keeps_page_and_chunk():
-    citations = r.build_citations(
+    citations = f.build_citations(
         [
             doc("a", page=3, chunk=4),
             doc("b", page=3, chunk=4),
@@ -53,14 +55,14 @@ def test_format_history_keeps_only_recent_valid_turns():
     history = [{"role": "system", "content": "ignore me"}] + [
         {"role": "user", "content": f"question {i}"} for i in range(10)
     ]
-    text = r.format_history(history)
+    text = f.format_history(history)
     assert text.startswith("User: question 4")
     assert "question 3" not in text
     assert "ignore me" not in text
 
 
 def test_format_history_empty():
-    assert r.format_history([]) == "No previous conversation."
+    assert f.format_history([]) == "No previous conversation."
 
 
 def test_build_retrieval_query_uses_recent_user_turns_only():
@@ -72,7 +74,7 @@ def test_build_retrieval_query_uses_recent_user_turns_only():
             {"role": "assistant", "content": "nine dollars"},
         ],
     )
-    assert r.build_retrieval_query(request) == "what is the starter plan\nand the price?"
+    assert qr.build_retrieval_query(request) == "what is the starter plan\nand the price?"
 
 
 def test_rerank_prefers_lexical_matches_and_keeps_order_on_ties():
@@ -91,13 +93,13 @@ def test_rerank_respects_limit():
 
 
 def test_source_footer_added_only_when_missing():
-    assert r.with_source_footer("answer", ["p. 2"]).endswith("Sources: p. 2")
-    assert r.with_source_footer("answer [p. 2]", ["p. 2"]) == "answer [p. 2]"
+    assert f.with_source_footer("answer", ["p. 2"]).endswith("Sources: p. 2")
+    assert f.with_source_footer("answer [p. 2]", ["p. 2"]) == "answer [p. 2]"
     assert (
-        r.with_source_footer("I could not find the answer in the document.", ["p. 2"])
+        f.with_source_footer("I could not find the answer in the document.", ["p. 2"])
         == "I could not find the answer in the document."
     )
-    assert r.with_source_footer("answer", []) == "answer"
+    assert f.with_source_footer("answer", []) == "answer"
 
 
 def test_tokenize_stems_and_drops_stopwords():
@@ -157,27 +159,27 @@ def test_rerank_handles_empty_candidates_and_zero_limit():
 
 
 def test_is_concrete_question_rejects_follow_ups_and_pronouns():
-    assert r.is_concrete_question("What are the support hours?") is True
-    assert r.is_concrete_question("What is the refund window?") is True
-    assert r.is_concrete_question("and the price?") is False
-    assert r.is_concrete_question("What about that?") is False
-    assert r.is_concrete_question("How is it encrypted?") is False
+    assert qr.is_concrete_question("What are the support hours?") is True
+    assert qr.is_concrete_question("What is the refund window?") is True
+    assert qr.is_concrete_question("and the price?") is False
+    assert qr.is_concrete_question("What about that?") is False
+    assert qr.is_concrete_question("How is it encrypted?") is False
 
 
 def test_should_rewrite_skips_call_for_concrete_question_without_history():
     request = ChatRequest(document_id="doc", message="What are the support hours?")
-    assert r.useful_history([]) is False
-    assert r.should_rewrite_query(request) is False
+    assert qr.useful_history([]) is False
+    assert qr.should_rewrite_query(request) is False
 
 
 def test_should_rewrite_needs_history():
     follow_up = ChatRequest(document_id="doc", message="and the price?")
-    assert r.should_rewrite_query(follow_up) is False
+    assert qr.should_rewrite_query(follow_up) is False
 
     with_history = ChatRequest(
         document_id="doc",
         message="What are the support hours?",
         history=[{"role": "user", "content": "tell me about the Team plan"}],
     )
-    assert r.useful_history(with_history.history) is True
-    assert r.should_rewrite_query(with_history) is True
+    assert qr.useful_history(with_history.history) is True
+    assert qr.should_rewrite_query(with_history) is True

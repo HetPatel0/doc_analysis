@@ -25,6 +25,7 @@ from langchain_core.documents import Document
 
 from app import dependencies as deps
 from app.config import settings
+from app.services.primitives import cosine_distance, embed_batched
 
 logger = logging.getLogger(__name__)
 
@@ -208,9 +209,14 @@ def _split_page_semantically(
             min_chunk_chars=min_chunk_chars,
         )
 
-    vectors = _embed_texts([sentence.text for sentence in sentences], embedding_model)
+    vectors = embed_batched(
+        [sentence.text for sentence in sentences],
+        embedding_model,
+        settings.embedding_batch_size,
+        label="sentence embeddings",
+    )
     distances = [
-        _cosine_distance(vectors[index], vectors[index + 1])
+        cosine_distance(vectors[index], vectors[index + 1])
         for index in range(len(vectors) - 1)
     ]
     threshold = max(
@@ -287,32 +293,6 @@ def _split_sentences(text: str) -> list[str]:
         else:
             sentences.append(sentence)
     return sentences
-
-
-def _embed_texts(texts: list[str], model: Any) -> list[list[float]]:
-    batch_size = max(1, settings.embedding_batch_size)
-    vectors: list[list[float]] = []
-    for start in range(0, len(texts), batch_size):
-        vectors.extend(model.embed_documents(texts[start : start + batch_size]))
-    if len(vectors) != len(texts):
-        raise ValueError(
-            f"expected {len(texts)} sentence embeddings, got {len(vectors)}"
-        )
-    return vectors
-
-
-def _cosine_distance(left: Sequence[float], right: Sequence[float]) -> float:
-    dot = 0.0
-    left_norm = 0.0
-    right_norm = 0.0
-    for a, b in zip(left, right, strict=True):
-        dot += a * b
-        left_norm += a * a
-        right_norm += b * b
-    if left_norm <= 0 or right_norm <= 0:
-        return 1.0
-    similarity = dot / math.sqrt(left_norm * right_norm)
-    return 1.0 - max(-1.0, min(1.0, similarity))
 
 
 def _percentile(values: Sequence[float], percentile: float) -> float:

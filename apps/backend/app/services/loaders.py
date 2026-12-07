@@ -17,6 +17,7 @@ from pathlib import Path
 from langchain_core.documents import Document
 
 from app import dependencies as deps
+from app.services.primitives import decode_text_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -120,22 +121,6 @@ def sanitize_file_name(raw_name: str | None, kind: str | None = PDF) -> str:
     return name[:128]
 
 
-def decode_bytes(data: bytes) -> str:
-    """Decode text uploads, tolerating UTF-8 BOMs and UTF-16 exports."""
-    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return data.decode("utf-16")
-    if data.startswith(b"\xef\xbb\xbf"):
-        return data.decode("utf-8-sig")
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        pass
-    try:
-        return data.decode("utf-16")
-    except UnicodeDecodeError:
-        return data.decode("latin-1")
-
-
 def validate_bytes(kind: str | None, data: bytes) -> None:
     """Reject files whose bytes do not match the claimed kind.
 
@@ -165,7 +150,7 @@ def validate_bytes(kind: str | None, data: bytes) -> None:
         return
 
     if normalized in TEXT_KINDS:
-        text = decode_bytes(data)
+        text = decode_text_bytes(data)
         if "\x00" in text:
             raise ValueError("File is not a valid text document.")
         if not text.strip():
@@ -216,7 +201,7 @@ def _load_pdf(path: Path) -> tuple[list[Document], int]:
 
 
 def _load_text(path: Path) -> tuple[list[Document], int]:
-    text = decode_bytes(path.read_bytes())
+    text = decode_text_bytes(path.read_bytes())
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     if not normalized.strip():
         return [], 0
