@@ -21,6 +21,8 @@ import requests
 import trafilatura
 
 from app.config import settings
+from app.services.errors import ServiceError
+from app.services.primitives import decode_text_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +40,13 @@ _USER_AGENT = "BookifyBot/1.0 (+https://bookify.app; URL import)"
 _MIN_TEXT_CHARS = 40
 
 
-class UrlImportError(Exception):
+class UrlImportError(ServiceError):
     """A URL could not be imported; ``status_code`` is API-facing."""
 
+    default_status_code = 400
+
     def __init__(self, message: str, status_code: int = 400) -> None:
-        super().__init__(message)
-        self.status_code = status_code
+        super().__init__(message, status_code=status_code)
 
 
 @dataclass(frozen=True)
@@ -211,21 +214,10 @@ def _decode_body(body: bytes, content_type: str, raw_header: str | None) -> str:
     if "\x00" in body[:4096].decode("latin-1", errors="ignore"):
         raise UrlImportError("That URL did not return readable text.", status_code=415)
 
-    try:
-        return body.decode("utf-8")
-    except UnicodeDecodeError:
-        pass
-
     charset = None
     if raw_header and "charset=" in raw_header.lower():
         charset = raw_header.lower().split("charset=", 1)[1].split(";")[0].strip()
-    if charset and charset not in {"iso-8859-1", "latin-1"}:
-        try:
-            return body.decode(charset)
-        except (UnicodeDecodeError, LookupError):
-            pass
-
-    return body.decode("latin-1")
+    return decode_text_bytes(body, charset_hint=charset, allow_utf16=False)
 
 
 def _extract(raw: str, content_type: str, final_url: str) -> tuple[str, str | None]:

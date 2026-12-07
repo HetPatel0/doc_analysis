@@ -2,55 +2,73 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterator
 from typing import Any
 
 from app import dependencies as deps
 from app.config import settings
-from app.schemas import ChatRequest
-from app.services import documents, query_rewrite, retrieval
-from app.services.store import get_store
+from app.observability import capture_exception
+from app.schemas import ChatRequest, ChatResponse
+from app.services import documents, formatting, query_rewrite, retrieval
+from app.services.errors import UpstreamServiceError
+from app.services.store import Store, get_store
 
 logger = logging.getLogger(__name__)
 
 
-def retrieve(request: ChatRequest) -> tuple[list[Any], list[dict[str, Any]]]:
-    """Hybrid retrieval for one chat turn.
+def _translate_upstream_error(exc: Exception) -> UpstreamServiceError | None:
+    """Translate provider quota/billing failures into an actionable domain error."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    text = str(exc).lower()
 
-    Dense search fetches a candidate pool, BM25 scores that pool, and the fused
-    result is reranked down to the final top-k. Query rewriting is best-effort:
-    it falls back to the deterministic query on any error or timeout.
+    if status == 402 or "payment required" in text or "billing_no_api_budget" in text:
+        return UpstreamServiceError(
+            "The Mistral API account has no credits or budget configured. "
+            "Add credits in the Mistral console or use a funded API key."
+        )
+    if status == 429 or "rate limit" in text:
+        return UpstreamServiceError(
+            "Mistral is rate limiting this key. Try again shortly."
+        )
+    return None
 
-    Returns the documents actually put in the prompt and their structured
-    citations. Kept separate from prompt building so the eval harness and tests
-    can score retrieval without an LLM call.
-    """
-    docs, citations, _ = retrieve_with_query(request)
+
+def retrieve(
+    request: ChatRequest,
+    *,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
+) -> tuple[list[Any], list[dict[str, Any]]]:
+    """Hybrid retrieval for one chat turn."""
+    docs, citations, _ = retrieve_with_query(
+        request, store=store, embedding_model=embedding_model
+    )
     return docs, citations
 
 
 def retrieve_with_query(
     request: ChatRequest,
+    *,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
 ) -> tuple[list[Any], list[dict[str, Any]], str]:
-    """Like :func:`retrieve`, but also returns the query that was searched.
-
-    The eval harness uses the query to record whether the rewrite actually ran
-    instead of silently scoring the deterministic fallback.
-    """
-    documents.ensure_document_exists(request.document_id)
+    """Like :func:`retrieve`, but also returns the query that was searched."""
+    active_store = store or get_store()
+    documents.ensure_document_exists(request.document_id, store=active_store)
 
     step = time.perf_counter()
     retrieval_query = query_rewrite.rewrite_query(request)
     rewrite_seconds = time.perf_counter() - step
 
-    # Pure similarity keeps a meaningful dense rank for reciprocal rank fusion.
-    # MMR's diversity objective is now handled by the lexical signal + dedupe,
-    # and MMR cannot expose the ranking RRF needs.
     candidate_k = max(settings.retrieval_fetch_k * 2, 20)
     step = time.perf_counter()
-    query_embedding = deps.get_embedding_model().embed_query(retrieval_query)
+    embedder = embedding_model or deps.get_embedding_model()
+    query_embedding = embedder.embed_query(retrieval_query)
     embed_seconds = time.perf_counter() - step
+
     step = time.perf_counter()
-    retrieved_docs = get_store().similarity_search(
+    retrieved_docs = active_store.similarity_search(
         request.document_id, query_embedding, candidate_k
     )
     search_seconds = time.perf_counter() - step
@@ -69,21 +87,95 @@ def retrieve_with_query(
         search_seconds,
         len(retrieved_docs),
     )
-    return docs, retrieval.build_citations(docs), retrieval_query
+    return docs, formatting.build_citations(docs), retrieval_query
 
 
 def prepare_chat(
     request: ChatRequest,
+    *,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
 ) -> tuple[Any, list[str], list[dict[str, Any]]]:
     """Run retrieval and build the final prompt (shared by /chat + /chat/stream)."""
-    docs, citations = retrieve(request)
-    context, sources = retrieval.format_context(docs)
+    try:
+        docs, citations = retrieve(
+            request, store=store, embedding_model=embedding_model
+        )
+    except Exception as exc:
+        mapped = _translate_upstream_error(exc)
+        if mapped:
+            raise mapped from exc
+        raise
 
+    context, sources = formatting.format_context(docs)
     final_prompt = deps.get_prompt().invoke(
         {
             "context": context,
-            "history": retrieval.format_history(request.history),
+            "history": formatting.format_history(request.history),
             "question": request.message,
         }
     )
     return final_prompt, sources, citations
+
+
+def answer_chat(
+    request: ChatRequest,
+    *,
+    llm: Any | None = None,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
+) -> ChatResponse:
+    """Run retrieval and generate a complete chat response with source footer."""
+    final_prompt, sources, citations = prepare_chat(
+        request, store=store, embedding_model=embedding_model
+    )
+    model = llm or deps.get_llm()
+    try:
+        response = model.invoke(final_prompt)
+    except Exception as exc:
+        mapped = _translate_upstream_error(exc)
+        if mapped:
+            raise mapped from exc
+        raise
+    return ChatResponse(
+        answer=formatting.with_source_footer(response.content, sources),
+        sources=sources,
+        citations=citations,
+    )
+
+
+def stream_chat(
+    request: ChatRequest,
+    *,
+    llm: Any | None = None,
+    store: Store | None = None,
+    embedding_model: Any | None = None,
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Yield ``(event, payload)`` pairs for a streaming chat turn."""
+    final_prompt, sources, citations = prepare_chat(
+        request, store=store, embedding_model=embedding_model
+    )
+    model = llm or deps.get_llm()
+
+    def generate() -> Iterator[tuple[str, dict[str, Any]]]:
+        yield ("sources", {"sources": sources, "citations": citations})
+        streamed: list[str] = []
+        try:
+            for chunk in model.stream(final_prompt):
+                text = chunk.content if isinstance(chunk.content, str) else ""
+                if text:
+                    streamed.append(text)
+                    yield ("token", {"token": text})
+        except Exception as exc:
+            capture_exception(exc)
+            mapped = _translate_upstream_error(exc)
+            yield ("error", {"detail": str(mapped) if mapped else str(exc)})
+            return
+
+        full_text = "".join(streamed)
+        footer_text = formatting.with_source_footer(full_text, sources)
+        if len(footer_text) > len(full_text):
+            yield ("token", {"token": footer_text[len(full_text) :]})
+        yield ("done", {})
+
+    return generate()

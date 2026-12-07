@@ -287,7 +287,7 @@ def run_case(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     from app import dependencies as deps
     from app.services import chat as chat_service
-    from app.services import retrieval
+    from app.services import formatting, query_rewrite
 
     meta = setup_case(case, args)
     rows: list[dict[str, Any]] = []
@@ -298,11 +298,11 @@ def run_case(
 
         answer = None
         if args.mode == "full":
-            context, _ = retrieval.format_context(docs)
+            context, _ = formatting.format_context(docs)
             prompt = deps.get_prompt().invoke(
                 {
                     "context": context,
-                    "history": retrieval.format_history(request.history),
+                    "history": formatting.format_history(request.history),
                     "question": request.message,
                 }
             )
@@ -312,7 +312,7 @@ def run_case(
         row["document"] = case["name"]
         row["turns"] = len(request.history) + 1
         row["retrieval_query"] = retrieval_query
-        row["rewrite_used"] = retrieval_query != retrieval.build_retrieval_query(
+        row["rewrite_used"] = retrieval_query != query_rewrite.build_retrieval_query(
             request
         )
         rows.append(row)

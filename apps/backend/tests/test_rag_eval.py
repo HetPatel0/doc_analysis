@@ -17,7 +17,7 @@ from langchain_core.documents import Document
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT / "scripts"))
 
-from app.services import retrieval  # noqa: E402
+from app.services import query_rewrite  # noqa: E402
 
 import rag_eval  # noqa: E402
 
@@ -67,14 +67,14 @@ def test_multi_turn_golden_entries_exercise_query_rewriting():
     assert multi_turn, "golden set should cover the multi-turn rewrite path"
     for item in multi_turn:
         request = rag_eval.build_chat_request(item)
-        assert retrieval.should_rewrite_query(request) is True
+        assert query_rewrite.should_rewrite_query(request) is True
 
 
 def test_concrete_single_turn_question_skips_the_rewrite_call():
     item = next(item for item in golden_items() if item["id"] == "support-hours")
     request = rag_eval.build_chat_request(item)
 
-    assert retrieval.should_rewrite_query(request) is False
+    assert query_rewrite.should_rewrite_query(request) is False
 
 
 def test_score_question_supports_chunk_citations_for_text_formats():

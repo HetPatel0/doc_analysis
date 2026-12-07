@@ -121,7 +121,9 @@ class Settings:
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
+    def ensure_storage_dirs(self) -> None:
+        self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self.vectorstores_dir.mkdir(parents=True, exist_ok=True)
+
 
 settings = Settings()
-settings.uploads_dir.mkdir(parents=True, exist_ok=True)
-settings.vectorstores_dir.mkdir(parents=True, exist_ok=True)

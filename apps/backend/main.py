@@ -18,8 +18,10 @@ from app.observability import init_sentry
 from app.routers import chat, documents, health
 from app.services import chunking
 from app.services import documents as documents_service
-from fastapi import FastAPI
+from app.services.errors import ServiceError
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 init_sentry()
 logger = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ def _warm_dependencies() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.ensure_storage_dirs()
     if settings.warm_on_startup:
         threading.Thread(
             target=_warm_dependencies,
@@ -65,6 +68,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Bookify API", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(ServiceError)
+def service_error_handler(_request: Request, exc: ServiceError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 app.add_middleware(
     CORSMiddleware,
