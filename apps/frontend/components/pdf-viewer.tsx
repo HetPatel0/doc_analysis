@@ -217,7 +217,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
         </ScrollArea>
       )}
 
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 bg-card/55 px-3 backdrop-blur-xl">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-3">
         <div className="flex items-center gap-0.5">
           <button
             type="button"

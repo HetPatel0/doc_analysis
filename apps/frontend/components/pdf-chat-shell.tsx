@@ -403,7 +403,8 @@ export default function PdfChatShell() {
         <div className="flex min-h-0 flex-1">
           <section
             className={cn(
-              "min-h-0 min-w-0 flex-1 border-r border-border bg-background md:flex",
+              "min-h-0 min-w-0 flex-1 bg-background md:flex",
+              (document || workspace.isWorkspaceLoading) && "border-r border-border",
               mobileTab === "chat" ? "flex" : "hidden"
             )}
           >
@@ -621,32 +622,34 @@ export default function PdfChatShell() {
             </PdfDropzone>
           </section>
 
-          <section
-            className={cn(
-              "min-h-0 min-w-0 bg-muted md:flex md:w-[45%] md:shrink-0 lg:w-[46%] xl:w-[500px] 2xl:w-[560px]",
-              mobileTab === "document" ? "flex flex-1 md:flex-none" : "hidden"
-            )}
-          >
-            <DocumentPanel
-              document={document}
-              isLoading={workspace.isWorkspaceLoading}
-              page={viewerPage}
-              onPageChange={setViewerPage}
-              chunk={viewerChunk}
-              isDeleting={Boolean(
-                document && deletingDocumentId === document.documentId
+          {document || workspace.isWorkspaceLoading ? (
+            <section
+              className={cn(
+                "min-h-0 min-w-0 bg-muted md:flex md:w-[45%] md:shrink-0 lg:w-[46%] xl:w-[500px] 2xl:w-[560px]",
+                mobileTab === "document" ? "flex flex-1 md:flex-none" : "hidden"
               )}
-              isRetrying={Boolean(
-                document && retryingDocumentId === document.documentId
-              )}
-              onDelete={
-                document
-                  ? () => void handleDelete(document.documentId)
-                  : undefined
-              }
-              onRetry={document ? () => void handleRetryDocument() : undefined}
-            />
-          </section>
+            >
+              <DocumentPanel
+                document={document}
+                isLoading={workspace.isWorkspaceLoading}
+                page={viewerPage}
+                onPageChange={setViewerPage}
+                chunk={viewerChunk}
+                isDeleting={Boolean(
+                  document && deletingDocumentId === document.documentId
+                )}
+                isRetrying={Boolean(
+                  document && retryingDocumentId === document.documentId
+                )}
+                onDelete={
+                  document
+                    ? () => void handleDelete(document.documentId)
+                    : undefined
+                }
+                onRetry={document ? () => void handleRetryDocument() : undefined}
+              />
+            </section>
+          ) : null}
         </div>
       </div>
 
