@@ -88,10 +88,10 @@ export function PdfDropzone({
       {children}
 
       {showOverlay ? (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background/75 backdrop-blur-lg">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-primary bg-background/90">
           <div className="flex flex-col items-center gap-2 text-center">
             <UploadCloud className="size-6 text-primary" />
-            <p className="text-[12.5px] font-medium text-foreground">
+            <p className="text-[13px] font-medium text-foreground">
               Drop your document here
             </p>
           </div>
@@ -100,7 +100,7 @@ export function PdfDropzone({
 
       {isUploading ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20">
-          <div className="glass-strong px-3 py-2.5 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.5)]">
+          <div className="border border-border bg-card px-3 py-2.5 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.22)]">
             <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" />

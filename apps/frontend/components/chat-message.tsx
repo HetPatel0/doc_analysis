@@ -163,7 +163,7 @@ export function ChatMessage({
           type="button"
           onClick={() => onCitationClick(citation)}
           title={page ? `Jump to page ${page}` : `Jump to chunk ${chunk}`}
-          className="mx-0.5 inline text-[11px] font-medium text-primary underline decoration-primary/30 underline-offset-[3px] transition-colors hover:decoration-primary"
+          className="mx-0.5 inline-flex items-center border border-primary/30 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
         >
           {page ? `p. ${page}` : `chunk ${chunk}`}
         </button>
@@ -184,11 +184,11 @@ export function ChatMessage({
 
   if (message.role === "user") {
     return (
-      <div className="flex w-full flex-col gap-1.5">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60">
+      <div className="flex w-full flex-col items-end gap-1.5">
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
           You
         </span>
-        <p className="whitespace-pre-wrap bg-foreground/[0.045] px-3.5 py-2.5 text-[13.5px] leading-6 break-words text-foreground">
+        <p className="max-w-[82%] whitespace-pre-wrap border border-sidebar-border/40 bg-sidebar px-3.5 py-2.5 text-[13.5px] leading-6 break-words text-white dark:border-primary/30 dark:bg-primary/20 dark:text-foreground">
           {message.content}
         </p>
       </div>
@@ -196,12 +196,12 @@ export function ChatMessage({
   }
 
   return (
-    <div className="group/msg flex w-full flex-col gap-2">
+    <div className="group/msg flex w-full max-w-[66ch] flex-col gap-2 border-l-2 border-primary pl-4">
       <div className="flex items-center justify-between gap-3">
         <span
           className={cn(
-            "font-mono text-[10px] uppercase tracking-[0.18em]",
-            message.error ? "text-destructive" : "text-muted-foreground/60"
+            "font-mono text-[10px] uppercase tracking-[0.14em]",
+            message.error ? "text-destructive" : "text-muted-foreground"
           )}
         >
           {message.error ? "Error" : "Assistant"}
@@ -252,8 +252,8 @@ export function ChatMessage({
       </div>
 
       {citations.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground/50">
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
             Sources
           </span>
           {citations.map((citation, index) =>
@@ -267,14 +267,14 @@ export function ChatMessage({
                     ? `Jump to page ${citation.page}`
                     : `Jump to chunk ${citation.chunk}`
                 }
-                className="text-[11px] text-muted-foreground underline-offset-[3px] transition-colors hover:text-primary hover:underline"
+                className="border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 {pageLabel(citation)}
               </button>
             ) : (
               <span
                 key={citationKey(citation, index)}
-                className="text-[11px] text-muted-foreground/80"
+                className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground"
               >
                 {pageLabel(citation)}
               </span>

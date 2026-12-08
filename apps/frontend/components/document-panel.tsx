@@ -20,8 +20,25 @@ import { cn } from "@/lib/utils";
  */
 function PaperPlaceholder() {
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 justify-center px-5 py-6">
-      <div className="h-full w-full max-w-[980px] bg-muted/40" />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
+      <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-border bg-card px-4">
+        <div className="flex items-center gap-4">
+          <div className="h-3 w-16 animate-pulse bg-border" />
+          <div className="h-3 w-14 animate-pulse bg-border/60" />
+        </div>
+        <div className="h-3 w-28 animate-pulse bg-border/60" />
+      </div>
+      <div className="flex min-h-0 flex-1 justify-center px-5 py-6">
+        <div className="flex h-full w-full max-w-[980px] flex-col gap-4 border border-border bg-card p-8">
+          <div className="h-5 w-2/5 animate-pulse bg-border" />
+          <div className="h-3 w-full animate-pulse bg-border/70" />
+          <div className="h-3 w-11/12 animate-pulse bg-border/70" />
+          <div className="h-3 w-4/5 animate-pulse bg-border/70" />
+          <div className="mt-4 h-24 w-full animate-pulse border-l-2 border-primary/40 bg-accent/40" />
+          <div className="h-3 w-full animate-pulse bg-border/60" />
+          <div className="h-3 w-5/6 animate-pulse bg-border/60" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -81,15 +98,17 @@ export function DocumentPanel({
     }
 
     return (
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <FileText className="size-4 text-muted-foreground/50" />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-muted px-6 text-center">
+        <div className="flex size-10 items-center justify-center border border-border bg-card">
+          <FileText className="size-4 text-muted-foreground" />
+        </div>
         <div className="flex flex-col gap-1">
-          <p className="text-[13px] font-medium text-foreground">
+          <p className="text-[13.5px] font-semibold text-foreground">
             No document selected
           </p>
-          <p className="max-w-xs text-[11.5px] leading-5 text-muted-foreground">
-            Add a PDF, DOCX, TXT, or Markdown file to read it here, side by side
-            with the chat.
+          <p className="max-w-xs text-[12px] leading-5 text-muted-foreground">
+            Upload a PDF, DOCX, TXT, or Markdown file to inspect it side by side
+            with citation-linked answers.
           </p>
         </div>
       </div>
@@ -101,27 +120,20 @@ export function DocumentPanel({
   const isPdf = isPdfDocument(document);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
-        <div className="flex shrink-0 items-center gap-4">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
+        <div className="flex h-full shrink-0 items-center gap-5">
           <button
             type="button"
             onClick={() => setTab("document")}
             aria-pressed={tab === "document"}
             className={cn(
-              "flex items-center gap-1.5 text-[12px] font-medium transition-colors",
+              "relative flex h-full items-center gap-1.5 border-b-2 text-[12.5px] font-medium transition-colors",
               tab === "document"
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "size-1 rounded-full transition-colors",
-                tab === "document" ? "bg-primary" : "bg-transparent"
-              )}
-            />
             {viewerLabel}
           </button>
 
@@ -130,19 +142,12 @@ export function DocumentPanel({
             onClick={() => setTab("insights")}
             aria-pressed={tab === "insights"}
             className={cn(
-              "flex items-center gap-1.5 text-[12px] font-medium transition-colors",
+              "relative flex h-full items-center gap-1.5 border-b-2 text-[12.5px] font-medium transition-colors",
               tab === "insights"
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "size-1 rounded-full transition-colors",
-                tab === "insights" ? "bg-primary" : "bg-transparent"
-              )}
-            />
             Insights
           </button>
         </div>
@@ -150,7 +155,7 @@ export function DocumentPanel({
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           <p
             title={document.fileName}
-            className="hidden min-w-0 truncate font-mono text-[10px] tracking-[0.02em] text-muted-foreground/70 sm:block"
+            className="hidden min-w-0 truncate font-mono text-[11px] tracking-[0.01em] text-muted-foreground sm:block"
           >
             {document.fileName}
           </p>
@@ -160,7 +165,7 @@ export function DocumentPanel({
               onClick={onDelete}
               disabled={isDeleting}
               aria-label="Delete document"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground/60 transition-colors hover:bg-foreground/[0.06] hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex size-7 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isDeleting ? (
                 <LoaderCircle className="size-3.5 animate-spin" />
@@ -202,7 +207,7 @@ export function DocumentPanel({
                   type="button"
                   onClick={onRetry}
                   disabled={isRetrying}
-                  className="mt-1 rounded-md border border-border px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-1 border border-border px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isRetrying ? "Retrying…" : "Retry indexing"}
                 </button>

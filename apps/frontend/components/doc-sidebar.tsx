@@ -49,10 +49,10 @@ const statusLabel: Record<DocumentSummary["status"], string> = {
 };
 
 const statusTone: Record<DocumentSummary["status"], string> = {
-  queued: "bg-muted-foreground/50",
-  indexing: "bg-amber-500",
-  ready: "bg-emerald-500",
-  failed: "bg-destructive",
+  queued: "bg-slate-400",
+  indexing: "bg-amber-400",
+  ready: "bg-emerald-400",
+  failed: "bg-red-400",
 };
 
 export function DocSidebar({
@@ -75,53 +75,48 @@ export function DocSidebar({
   onSignOut,
 }: DocSidebarProps) {
   return (
-    <aside className="hidden h-full w-[264px] shrink-0 flex-col bg-sidebar/70 backdrop-blur-2xl xl:flex">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-        <div className="flex size-7 shrink-0 items-center justify-center bg-primary font-mono text-[12px] font-semibold text-primary-foreground">
-          B
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+    <aside className="hidden h-full w-[264px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[11px] font-semibold text-sidebar-primary-foreground">
+            B
+          </div>
+          <span className="truncate text-[14px] font-semibold tracking-tight text-white">
             Bookify
-          </p>
-          <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Document workspace
-          </p>
+          </span>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-0.5 px-2 pb-1">
         <button
           type="button"
           onClick={onUpload}
           disabled={uploadDisabled}
-          className="flex h-9 w-full items-center gap-2 px-2.5 text-[12.5px] font-medium text-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-7 shrink-0 items-center gap-1 bg-sidebar-primary px-2.5 text-[11.5px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isUploading ? (
-            <LoaderCircle className="size-4 shrink-0 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : (
-            <Plus className="size-4 shrink-0" />
+            <Plus className="size-3.5" />
           )}
-          <span className="truncate">
-            {isUploading ? "Adding document…" : "Add document"}
-          </span>
+          <span>{isUploading ? "Adding…" : "Upload"}</span>
         </button>
+      </div>
+
+      <div className="border-b border-sidebar-border px-3 py-2.5">
         <button
           type="button"
           onClick={onImport}
           disabled={uploadDisabled}
-          className="flex h-9 w-full items-center gap-2 px-2.5 text-[12.5px] font-medium text-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-full items-center justify-center gap-2 border border-sidebar-border bg-white/[0.03] px-2.5 text-[12px] font-medium text-sidebar-foreground/90 transition-colors hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Link2 className="size-4 shrink-0" />
+          <Link2 className="size-3.5 shrink-0" />
           <span className="truncate">Import URL</span>
         </button>
       </div>
 
-      <div className="flex items-center justify-between px-4 pb-1.5 pt-4">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground/80">
+      <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
           Library
-        </p>
-        <span className="font-mono text-[10px] tabular-nums text-muted-foreground/60">
+        </span>
+        <span className="font-mono text-[10px] tabular-nums text-slate-400">
           {String(documents.length).padStart(2, "0")}
         </span>
       </div>
@@ -129,33 +124,33 @@ export function DocSidebar({
       <ScrollArea className="flex-1">
         {documents.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-5 pb-10 text-center">
-            <FileText className="size-4 text-muted-foreground/50" />
-            <p className="text-[11.5px] leading-5 text-muted-foreground/80">
+            <FileText className="size-4 text-slate-400" />
+            <p className="text-[12px] leading-5 text-slate-300">
               No documents yet.
               <br />
-              Add a document to start reading.
+              Upload a PDF or import a URL to begin.
             </p>
           </div>
         ) : (
-          <ul className="flex flex-col px-2 pb-4">
+          <ul className="flex flex-col pb-4">
             {documents.map((doc) => {
               const isActive = doc.documentId === activeDocumentId;
               const isDeleting = doc.documentId === deletingDocumentId;
 
               return (
-                <li key={doc.documentId}>
+                <li key={doc.documentId} className="border-b border-sidebar-border/60">
                   <div
                     className={cn(
-                      "group relative flex items-start gap-2 px-2.5 py-2 transition-colors",
+                      "group relative flex items-start gap-2.5 border-l-2 px-3.5 py-2.5 transition-colors",
                       isActive
-                        ? "bg-foreground/[0.06]"
-                        : "hover:bg-foreground/[0.035]"
+                        ? "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "border-l-transparent text-sidebar-foreground/85 hover:bg-white/[0.05] hover:text-white"
                     )}
                   >
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-[7px] size-1.5 shrink-0 rounded-full",
+                        "mt-[6px] size-1.5 shrink-0 rounded-full",
                         statusTone[doc.status]
                       )}
                     />
@@ -163,34 +158,46 @@ export function DocSidebar({
                       type="button"
                       onClick={() => onSelect(doc.documentId)}
                       disabled={isActive}
-                      aria-current={isActive}
+                      aria-current={isActive ? "true" : undefined}
                       className="min-w-0 flex-1 text-left disabled:cursor-default"
                     >
                       <p
                         title={doc.fileName}
                         className={cn(
                           "truncate text-[12.5px] leading-5",
-                          isActive
-                            ? "font-medium text-foreground"
-                            : "text-foreground/85"
+                          isActive ? "font-semibold" : "font-medium"
                         )}
                       >
                         {doc.fileName}
                       </p>
-                      <p className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/70">
-                        {SOURCE_KIND_LABEL[sourceKindOf(doc)]} ·{" "}
-                        {statusLabel[doc.status]}
-                        {doc.status === "ready" && doc.chunksIndexed
-                          ? ` · ${doc.chunksIndexed} chunks`
-                          : ""}
-                      </p>
+                      <div
+                        className={cn(
+                          "mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums",
+                          isActive
+                            ? "text-sidebar-accent-foreground/70"
+                            : "text-slate-400"
+                        )}
+                      >
+                        <span>
+                          {SOURCE_KIND_LABEL[sourceKindOf(doc)]} ·{" "}
+                          {statusLabel[doc.status]}
+                        </span>
+                        {doc.status === "ready" && doc.chunksIndexed ? (
+                          <span>{doc.chunksIndexed}c</span>
+                        ) : null}
+                      </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(doc.documentId)}
                       disabled={isDeleting}
                       aria-label={`Delete ${doc.fileName}`}
-                      className="mt-0.5 flex size-6 shrink-0 items-center justify-center text-muted-foreground/60 opacity-0 transition-[opacity,color] hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50"
+                      className={cn(
+                        "mt-0.5 flex size-6 shrink-0 items-center justify-center opacity-0 transition-[opacity,color] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50",
+                        isActive
+                          ? "text-sidebar-accent-foreground/60 hover:text-destructive"
+                          : "text-slate-400 hover:text-red-400"
+                      )}
                     >
                       {isDeleting ? (
                         <LoaderCircle className="size-3.5 animate-spin" />
@@ -206,32 +213,32 @@ export function DocSidebar({
         )}
       </ScrollArea>
 
-      <div className="mt-auto shrink-0 px-4 pb-4 pt-3">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/70">
+      <div className="mt-auto shrink-0 border-t border-sidebar-border px-4 py-3.5">
+        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate-400">
           {isAuthenticated ? (
             <>
-              Signed in · <span className="text-muted-foreground">Unlimited</span>
+              Signed in · <span className="text-slate-200">Unlimited</span>
             </>
           ) : (
             <>
               Guest ·{" "}
-              <span className="tabular-nums text-muted-foreground">
-                {remainingChats ?? 0}/3 chats
+              <span className="tabular-nums text-slate-200">
+                {remainingChats ?? 0}/3 chats left
               </span>
             </>
           )}
         </p>
 
         {isAuthenticated ? (
-          <div className="mt-2.5 flex items-center gap-1">
+          <div className="mt-2.5 flex items-center gap-1.5">
             <div
               title={userEmail ?? "Signed in"}
               className="flex min-w-0 flex-1 items-center gap-2 py-0.5"
             >
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[10px] font-semibold text-accent-foreground">
+              <span className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
                 {(userEmail ?? "U").slice(0, 1).toUpperCase()}
               </span>
-              <span className="truncate text-[11px] text-muted-foreground">
+              <span className="truncate text-[11.5px] text-slate-200">
                 {userEmail ?? "Signed in"}
               </span>
             </div>
@@ -239,7 +246,7 @@ export function DocSidebar({
               type="button"
               onClick={onToggleTheme}
               aria-label="Toggle theme"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               {theme === "dark" ? (
                 <Sun className="size-3.5" />
@@ -251,7 +258,7 @@ export function DocSidebar({
               type="button"
               onClick={onSignOut}
               aria-label="Sign out"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               <LogOut className="size-3.5" />
             </button>
@@ -261,7 +268,7 @@ export function DocSidebar({
             <button
               type="button"
               onClick={onSignIn}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-foreground/[0.05] text-[11px] font-medium text-foreground transition-colors hover:bg-foreground/[0.09]"
+              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 border border-sidebar-border bg-white/[0.04] text-[11px] font-medium text-slate-100 transition-colors hover:bg-white/[0.1]"
             >
               <LogIn className="size-3.5" />
               Log in
@@ -269,7 +276,7 @@ export function DocSidebar({
             <button
               type="button"
               onClick={onSignUp}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-primary text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-sidebar-primary text-[11px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90"
             >
               <UserPlus className="size-3.5" />
               Sign up
@@ -278,7 +285,7 @@ export function DocSidebar({
               type="button"
               onClick={onToggleTheme}
               aria-label="Toggle theme"
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               {theme === "dark" ? (
                 <Sun className="size-3.5" />
