@@ -4,79 +4,78 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.964 0.007 262);
-  --foreground: oklch(0.225 0.012 265);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.225 0.012 265);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.225 0.012 265);
-  --primary: oklch(0.52 0.15 262);
-  --primary-foreground: oklch(0.99 0.002 250);
-  --secondary: oklch(0.948 0.006 255);
-  --secondary-foreground: oklch(0.28 0.012 265);
-  --muted: oklch(0.952 0.006 255);
-  --muted-foreground: oklch(0.505 0.014 260);
-  --accent: oklch(0.93 0.028 262);
-  --accent-foreground: oklch(0.4 0.12 262);
-  --destructive: oklch(0.575 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.9 0.006 255);
-  --input: oklch(0.915 0.006 255);
-  --ring: oklch(0.6 0.14 262);
-  --chart-1: oklch(0.52 0.15 262);
-  --chart-2: oklch(0.62 0.12 215);
-  --chart-3: oklch(0.66 0.1 170);
-  --chart-4: oklch(0.7 0.12 90);
-  --chart-5: oklch(0.64 0.14 30);
-  --sidebar: oklch(0.965 0.004 255);
-  --sidebar-foreground: oklch(0.225 0.012 265);
-  --sidebar-primary: oklch(0.52 0.15 262);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.93 0.028 262);
-  --sidebar-accent-foreground: oklch(0.36 0.1 262);
-  --sidebar-border: oklch(0.9 0.006 255);
-  --sidebar-ring: oklch(0.6 0.14 262);
-  --font-sans: var(--font-mona-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-ibm-plex-serif), Georgia, serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
-    monospace;
+  --background: #FAFBFD;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F4F8;
+  --secondary-foreground: #1E293B;
+  --muted: #F1F4F8;
+  --muted-foreground: #475569;
+  --accent: #EFF6FF;
+  --accent-foreground: #1D4ED8;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: #E2E8F0;
+  --input: #CBD5E1;
+  --ring: #2563EB;
+  --chart-1: #2563EB;
+  --chart-2: #0284C7;
+  --chart-3: #0D9488;
+  --chart-4: #D97706;
+  --chart-5: #DC2626;
+  --sidebar: #16222F;
+  --sidebar-foreground: #E2E8F0;
+  --sidebar-primary: #2563EB;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #FAFBFD;
+  --sidebar-accent-foreground: #0F172A;
+  --sidebar-border: #243447;
+  --sidebar-ring: #3B82F6;
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 0px;
   --tracking-normal: 0em;
 }
 
 .dark {
-  --background: oklch(0.152 0.006 265);
-  --foreground: oklch(0.94 0.003 250);
-  --card: oklch(0.192 0.008 265);
-  --card-foreground: oklch(0.94 0.003 250);
-  --popover: oklch(0.2 0.008 265);
-  --popover-foreground: oklch(0.94 0.003 250);
-  --primary: oklch(0.72 0.12 262);
-  --primary-foreground: oklch(0.16 0.01 265);
-  --secondary: oklch(0.24 0.009 265);
-  --secondary-foreground: oklch(0.93 0.004 250);
-  --muted: oklch(0.235 0.009 265);
-  --muted-foreground: oklch(0.7 0.012 255);
-  --accent: oklch(0.27 0.02 262);
-  --accent-foreground: oklch(0.93 0.012 255);
-  --destructive: oklch(0.66 0.18 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.29 0.009 265);
-  --input: oklch(0.27 0.009 265);
-  --ring: oklch(0.64 0.13 262);
-  --chart-1: oklch(0.72 0.12 262);
-  --chart-2: oklch(0.72 0.11 215);
-  --chart-3: oklch(0.74 0.1 170);
-  --chart-4: oklch(0.78 0.11 90);
-  --chart-5: oklch(0.72 0.13 30);
-  --sidebar: oklch(0.138 0.006 265);
-  --sidebar-foreground: oklch(0.93 0.004 250);
-  --sidebar-primary: oklch(0.72 0.12 262);
-  --sidebar-primary-foreground: oklch(0.16 0.01 265);
-  --sidebar-accent: oklch(0.25 0.02 262);
-  --sidebar-accent-foreground: oklch(0.93 0.012 255);
-  --sidebar-border: oklch(0.27 0.009 265);
-  --sidebar-ring: oklch(0.64 0.13 262);
+  --background: #0F172A;
+  --foreground: #F1F5F9;
+  --card: #16222F;
+  --card-foreground: #F1F5F9;
+  --popover: #16222F;
+  --popover-foreground: #F1F5F9;
+  --primary: #3B82F6;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E293B;
+  --secondary-foreground: #E2E8F0;
+  --muted: #0B111A;
+  --muted-foreground: #94A3B8;
+  --accent: #1E3A8A;
+  --accent-foreground: #DBEAFE;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --border: #243447;
+  --input: #334155;
+  --ring: #3B82F6;
+  --chart-1: #3B82F6;
+  --chart-2: #38BDF8;
+  --chart-3: #2DD4BF;
+  --chart-4: #FBBF24;
+  --chart-5: #F87171;
+  --sidebar: #0B111A;
+  --sidebar-foreground: #E2E8F0;
+  --sidebar-primary: #3B82F6;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #1E293B;
+  --sidebar-accent-foreground: #F8FAFC;
+  --sidebar-border: #1E293B;
+  --sidebar-ring: #3B82F6;
 }
 
 @theme inline {
@@ -133,78 +132,11 @@
   --tracking-widest: 0.14em;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Surfaces                                                                   */
-/* -------------------------------------------------------------------------- */
-
 @utility app-canvas {
   background-color: var(--background);
-  background-image:
-    radial-gradient(
-      80rem 56rem at 38% -20%,
-      color-mix(in oklab, var(--primary) 20%, transparent),
-      transparent 66%
-    ),
-    radial-gradient(
-      58rem 44rem at 100% -6%,
-      color-mix(in oklab, var(--chart-2) 20%, transparent),
-      transparent 62%
-    ),
-    radial-gradient(
-      70rem 52rem at 62% 116%,
-      color-mix(in oklab, var(--chart-3) 16%, transparent),
-      transparent 66%
-    ),
-    radial-gradient(
-      44rem 36rem at 4% 78%,
-      color-mix(in oklab, var(--chart-5) 10%, transparent),
-      transparent 64%
-    );
-  background-attachment: fixed;
 }
-
-.dark .app-canvas {
-  background-image:
-    radial-gradient(
-      80rem 56rem at 38% -20%,
-      color-mix(in oklab, var(--primary) 26%, transparent),
-      transparent 64%
-    ),
-    radial-gradient(
-      58rem 44rem at 100% -6%,
-      color-mix(in oklab, var(--chart-2) 18%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      70rem 52rem at 62% 118%,
-      color-mix(in oklab, var(--chart-3) 14%, transparent),
-      transparent 64%
-    ),
-    radial-gradient(
-      44rem 36rem at 4% 78%,
-      color-mix(in oklab, var(--chart-5) 10%, transparent),
-      transparent 62%
-    );
-}
-
-@utility glass {
-  background-color: color-mix(in oklab, var(--card) 62%, transparent);
-  backdrop-filter: blur(28px) saturate(1.35);
-  -webkit-backdrop-filter: blur(28px) saturate(1.35);
-}
-
-@utility glass-strong {
-  background-color: color-mix(in oklab, var(--card) 84%, transparent);
-  backdrop-filter: blur(38px) saturate(1.45);
-  -webkit-backdrop-filter: blur(38px) saturate(1.45);
-}
-
-/* -------------------------------------------------------------------------- */
-/* Base                                                                       */
-/* -------------------------------------------------------------------------- */
 
 @layer base {
-  /* Flat everywhere by default. `rounded-full` still works for dots/avatars. */
   *,
   ::before,
   ::after {
@@ -224,10 +156,17 @@
     @apply h-full overflow-hidden bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
     text-rendering: optimizeLegibility;
+    caret-color: var(--primary);
   }
 
   ::selection {
-    background-color: color-mix(in oklab, var(--primary) 26%, transparent);
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   /* Native scrollbars are hidden everywhere; ScrollArea draws its own. */
@@ -243,14 +182,16 @@
 
 /* Typography overrides so prose never reintroduces borders or quote marks. */
 .prose :where(blockquote) {
-  border-inline-start-width: 0;
-  padding-inline-start: 0;
+  border-inline-start-width: 2px;
+  border-inline-start-color: var(--border);
+  padding-inline-start: 0.875rem;
   font-style: normal;
   color: var(--muted-foreground);
 }
 
 .prose :where(pre) {
   border-radius: 0;
+  border: 1px solid var(--border);
 }
 
 .prose :where(code)::before,
@@ -259,7 +200,7 @@
 }
 
 .prose :where(hr) {
-  border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-color: var(--border);
 }
 
 @utility scrollbar-none {

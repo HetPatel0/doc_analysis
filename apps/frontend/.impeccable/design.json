@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T02:25:00Z",
+  "title": "Design System: Bookify",
+  "extensions": {
+    "colorMeta": {
+      "drafting-blue": {
+        "role": "primary",
+        "displayName": "Drafting Blue",
+        "canonical": "#2563EB",
+        "tonalRamp": [
+          "oklch(24% 0.08 262)",
+          "oklch(34% 0.14 262)",
+          "oklch(44% 0.19 262)",
+          "oklch(55% 0.22 262)",
+          "oklch(64% 0.19 260)",
+          "oklch(76% 0.12 258)",
+          "oklch(88% 0.06 256)",
+          "oklch(96% 0.02 255)"
+        ]
+      },
+      "citation-ink": {
+        "role": "primary",
+        "displayName": "Citation Ink",
+        "canonical": "#1D4ED8",
+        "tonalRamp": [
+          "oklch(22% 0.08 263)",
+          "oklch(32% 0.15 263)",
+          "oklch(42% 0.21 263)",
+          "oklch(49% 0.23 263)",
+          "oklch(60% 0.18 261)",
+          "oklch(74% 0.12 259)",
+          "oklch(87% 0.06 257)",
+          "oklch(96% 0.02 255)"
+        ]
+      },
+      "citation-wash": {
+        "role": "primary",
+        "displayName": "Citation Wash",
+        "canonical": "#EFF6FF",
+        "tonalRamp": [
+          "oklch(20% 0.04 255)",
+          "oklch(30% 0.06 255)",
+          "oklch(42% 0.08 255)",
+          "oklch(56% 0.08 255)",
+          "oklch(70% 0.06 255)",
+          "oklch(82% 0.04 255)",
+          "oklch(92% 0.025 255)",
+          "oklch(97% 0.014 255)"
+        ]
+      },
+      "prussian-rail": {
+        "role": "neutral",
+        "displayName": "Prussian Rail",
+        "canonical": "#16222F",
+        "tonalRamp": [
+          "oklch(17% 0.025 245)",
+          "oklch(24% 0.03 245)",
+          "oklch(34% 0.03 245)",
+          "oklch(46% 0.025 245)",
+          "oklch(58% 0.02 245)",
+          "oklch(72% 0.015 245)",
+          "oklch(86% 0.01 245)",
+          "oklch(95% 0.005 245)"
+        ]
+      },
+      "rail-border": {
+        "role": "neutral",
+        "displayName": "Rail Border",
+        "canonical": "#243447",
+        "tonalRamp": [
+          "oklch(18% 0.025 246)",
+          "oklch(27% 0.032 246)",
+          "oklch(36% 0.032 246)",
+          "oklch(48% 0.026 246)",
+          "oklch(60% 0.02 246)",
+          "oklch(74% 0.015 246)",
+          "oklch(87% 0.01 246)",
+          "oklch(95% 0.005 246)"
+        ]
+      },
+      "vellum-canvas": {
+        "role": "neutral",
+        "displayName": "Vellum Canvas",
+        "canonical": "#FAFBFD",
+        "tonalRamp": [
+          "oklch(20% 0.01 250)",
+          "oklch(32% 0.01 250)",
+          "oklch(44% 0.01 250)",
+          "oklch(58% 0.008 250)",
+          "oklch(72% 0.006 250)",
+          "oklch(84% 0.005 250)",
+          "oklch(93% 0.004 250)",
+          "oklch(98.5% 0.003 250)"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(18% 0 0)",
+          "oklch(30% 0 0)",
+          "oklch(44% 0 0)",
+          "oklch(58% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(94% 0 0)",
+          "oklch(100% 0 0)"
+        ]
+      },
+      "drafting-well": {
+        "role": "neutral",
+        "displayName": "Drafting Well",
+        "canonical": "#F1F4F8",
+        "tonalRamp": [
+          "oklch(19% 0.012 250)",
+          "oklch(31% 0.012 250)",
+          "oklch(43% 0.012 250)",
+          "oklch(57% 0.01 250)",
+          "oklch(71% 0.008 250)",
+          "oklch(83% 0.007 250)",
+          "oklch(92% 0.006 250)",
+          "oklch(96.5% 0.005 250)"
+        ]
+      },
+      "ink-slate": {
+        "role": "neutral",
+        "displayName": "Ink Slate",
+        "canonical": "#0F172A",
+        "tonalRamp": [
+          "oklch(18% 0.032 258)",
+          "oklch(28% 0.03 258)",
+          "oklch(39% 0.025 258)",
+          "oklch(51% 0.02 258)",
+          "oklch(64% 0.016 258)",
+          "oklch(77% 0.012 258)",
+          "oklch(88% 0.008 258)",
+          "oklch(96% 0.004 258)"
+        ]
+      },
+      "slate-body": {
+        "role": "neutral",
+        "displayName": "Slate Body",
+        "canonical": "#1E293B",
+        "tonalRamp": [
+          "oklch(20% 0.028 255)",
+          "oklch(28% 0.028 255)",
+          "oklch(39% 0.024 255)",
+          "oklch(51% 0.02 255)",
+          "oklch(64% 0.015 255)",
+          "oklch(77% 0.01 255)",
+          "oklch(88% 0.007 255)",
+          "oklch(96% 0.004 255)"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#475569",
+        "tonalRamp": [
+          "oklch(20% 0.02 253)",
+          "oklch(31% 0.022 253)",
+          "oklch(45% 0.025 253)",
+          "oklch(56% 0.02 253)",
+          "oklch(68% 0.015 253)",
+          "oklch(80% 0.01 253)",
+          "oklch(90% 0.006 253)",
+          "oklch(96% 0.003 253)"
+        ]
+      },
+      "hairline-border": {
+        "role": "neutral",
+        "displayName": "Hairline Border",
+        "canonical": "#E2E8F0",
+        "tonalRamp": [
+          "oklch(20% 0.015 252)",
+          "oklch(32% 0.015 252)",
+          "oklch(45% 0.015 252)",
+          "oklch(58% 0.012 252)",
+          "oklch(71% 0.01 252)",
+          "oklch(82% 0.009 252)",
+          "oklch(92% 0.008 252)",
+          "oklch(97% 0.004 252)"
+        ]
+      },
+      "input-rule": {
+        "role": "neutral",
+        "displayName": "Input Rule",
+        "canonical": "#CBD5E1",
+        "tonalRamp": [
+          "oklch(20% 0.018 253)",
+          "oklch(32% 0.018 253)",
+          "oklch(45% 0.018 253)",
+          "oklch(58% 0.015 253)",
+          "oklch(71% 0.013 253)",
+          "oklch(85% 0.012 253)",
+          "oklch(92% 0.008 253)",
+          "oklch(97% 0.004 253)"
+        ]
+      },
+      "crimson-alert": {
+        "role": "semantic",
+        "displayName": "Crimson Alert",
+        "canonical": "#DC2626",
+        "tonalRamp": [
+          "oklch(25% 0.1 25)",
+          "oklch(36% 0.16 25)",
+          "oklch(48% 0.21 25)",
+          "oklch(58% 0.22 25)",
+          "oklch(68% 0.18 25)",
+          "oklch(79% 0.12 25)",
+          "oklch(89% 0.06 25)",
+          "oklch(96% 0.02 25)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Empty-state card titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Workspace header document titles and brand wordmark."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Conversational user prompts and 66ch assistant markdown prose."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase monospace metadata, role headers, and tabular coordinate tags."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Button labels, helper descriptions, and starter prompt chips."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "color-transition",
+        "value": "color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Crisp state feedback on buttons, citation tags, tabs, and library rows."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary drafting-blue action for uploading documents, signing up, or sending prompts.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Upload</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 0; background: var(--primary, #2563EB); color: var(--primary-foreground, #FFFFFF); font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, #2563EB) 90%, transparent); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ring, #2563EB); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Outline Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Sharp hairline outline button for secondary actions like URL import.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/></svg><span>Import URL</span></button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid var(--border, #E2E8F0); border-radius: 0; background: var(--background, #FAFBFD); color: var(--foreground, #0F172A); font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: var(--muted, #F1F4F8); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--ring, #2563EB); outline-offset: 2px; }"
+    },
+    {
+      "name": "Citation Coordinate Chip",
+      "kind": "chip",
+      "refersTo": "chip-citation",
+      "description": "Clickable tabular coordinate tag linking prose claims to exact PDF pages or text chunks.",
+      "html": "<button type=\"button\" class=\"ds-chip-citation\">p. 4</button>",
+      "css": ".ds-chip-citation { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid color-mix(in oklab, var(--primary, #2563EB) 25%, transparent); border-radius: 0; background: var(--accent, #EFF6FF); color: var(--accent-foreground, #1D4ED8); font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-chip-citation:hover { background: var(--primary, #2563EB); color: var(--primary-foreground, #FFFFFF); } .ds-chip-citation:focus-visible { outline: 2px solid var(--ring, #2563EB); outline-offset: 2px; }"
+    },
+    {
+      "name": "Library Document Row",
+      "kind": "nav",
+      "description": "Prussian-rail document item with status dot, truncated title, mono metadata, and 2px active rule.",
+      "html": "<div class=\"ds-rail-list\"><button type=\"button\" class=\"ds-rail-item is-active\" aria-current=\"true\"><span class=\"ds-rail-dot\"></span><span class=\"ds-rail-meta\"><span class=\"ds-rail-title\">attention-is-all-you-need.pdf</span><span class=\"ds-rail-sub\"><span>PDF · READY</span><span>42c</span></span></span></button><button type=\"button\" class=\"ds-rail-item\"><span class=\"ds-rail-dot is-idle\"></span><span class=\"ds-rail-meta\"><span class=\"ds-rail-title\">quarterly-filing-2025.pdf</span><span class=\"ds-rail-sub\"><span>PDF · INDEXING</span></span></span></button></div>",
+      "css": ".ds-rail-list { width: 264px; background: var(--sidebar, #16222F); font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); } .ds-rail-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid color-mix(in oklab, var(--sidebar-border, #243447) 60%, transparent); border-left: 2px solid transparent; border-radius: 0; background: transparent; color: rgba(226, 232, 240, 0.85); text-align: left; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-rail-item:hover { background: rgba(255, 255, 255, 0.05); color: #FFFFFF; } .ds-rail-item.is-active { border-left-color: var(--sidebar-primary, #2563EB); background: var(--sidebar-accent, #FAFBFD); color: var(--sidebar-accent-foreground, #0F172A); } .ds-rail-item:focus-visible { outline: 2px solid var(--sidebar-ring, #3B82F6); outline-offset: -2px; } .ds-rail-dot { width: 6px; height: 6px; margin-top: 6px; border-radius: 9999px; background: #34D399; flex-shrink: 0; } .ds-rail-dot.is-idle { background: #FBBF24; } .ds-rail-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; } .ds-rail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; line-height: 20px; font-weight: 500; } .ds-rail-item.is-active .ds-rail-title { font-weight: 600; } .ds-rail-sub { display: flex; justify-content: space-between; margin-top: 2px; font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; opacity: 0.72; }"
+    },
+    {
+      "name": "Chat Composer",
+      "kind": "input",
+      "refersTo": "input-composer",
+      "description": "Sharp-bordered prompt box with embedded attachment trigger, loaded file indicator, and primary send control.",
+      "html": "<div class=\"ds-composer\"><textarea class=\"ds-composer-input\" rows=\"2\" placeholder=\"Ask a question grounded in this document…\"></textarea><div class=\"ds-composer-bar\"><span class=\"ds-composer-file\">attention-is-all-you-need.pdf</span><button type=\"button\" class=\"ds-composer-send\" aria-label=\"Send message\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div></div>",
+      "css": ".ds-composer { border: 1px solid var(--input, #CBD5E1); border-radius: 0; background: var(--card, #FFFFFF); transition: border-color 150ms; } .ds-composer:focus-within { border-color: var(--primary, #2563EB); } .ds-composer-input { display: block; width: 100%; min-height: 52px; padding: 12px 14px; border: 0; background: transparent; color: var(--foreground, #0F172A); font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); font-size: 13.5px; line-height: 24px; resize: none; outline: none; } .ds-composer-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid color-mix(in oklab, var(--border, #E2E8F0) 70%, transparent); } .ds-composer-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 10.5px; color: var(--muted-foreground, #475569); } .ds-composer-send { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 0; background: var(--primary, #2563EB); color: var(--primary-foreground, #FFFFFF); cursor: pointer; transition: background-color 150ms; } .ds-composer-send:hover { background: color-mix(in oklab, var(--primary, #2563EB) 90%, transparent); } .ds-composer-send:focus-visible { outline: 2px solid var(--ring, #2563EB); outline-offset: 2px; }"
+    },
+    {
+      "name": "Assistant Response Block",
+      "kind": "custom",
+      "description": "Left-ruled 66ch prose turn with mono role label and clickable source coordinate row.",
+      "html": "<article class=\"ds-assistant-turn\"><span class=\"ds-assistant-label\">Assistant</span><p class=\"ds-assistant-body\">Scaled dot-product attention computes weights from queries and keys before aggregating value vectors <button type=\"button\" class=\"ds-chip-citation\">p. 4</button>.</p><div class=\"ds-assistant-sources\"><span class=\"ds-assistant-label\">Sources</span><button type=\"button\" class=\"ds-chip-citation\">p. 4</button></div></article>",
+      "css": ".ds-assistant-turn { display: flex; flex-direction: column; gap: 8px; max-width: 66ch; padding-left: 16px; border-left: 2px solid var(--primary, #2563EB); font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); } .ds-assistant-label { font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-foreground, #475569); } .ds-assistant-body { margin: 0; font-size: 13.5px; line-height: 24px; color: var(--foreground, #0F172A); } .ds-assistant-sources { display: flex; align-items: center; gap: 8px; padding-top: 4px; }"
+    },
+    {
+      "name": "Workspace Coordinate Header",
+      "kind": "nav",
+      "description": "52px pane header displaying active document state dot, filename, and tabular coordinate badge.",
+      "html": "<header class=\"ds-pane-header\"><div class=\"ds-pane-title-group\"><span class=\"ds-status-dot\"></span><span class=\"ds-pane-title\">attention-is-all-you-need.pdf</span></div><span class=\"ds-coord-badge\">READY · 42 CHUNKS · P. 4</span></header>",
+      "css": ".ds-pane-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--border, #E2E8F0); background: var(--card, #FFFFFF); } .ds-pane-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; } .ds-status-dot { width: 8px; height: 8px; border-radius: 9999px; background: #10B981; flex-shrink: 0; } .ds-pane-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-sans, 'IBM Plex Sans', sans-serif); font-size: 13.5px; font-weight: 600; letter-spacing: -0.02em; color: var(--foreground, #0F172A); } .ds-coord-badge { flex-shrink: 0; padding: 2px 8px; border: 1px solid color-mix(in oklab, var(--primary, #2563EB) 25%, transparent); background: var(--accent, #EFF6FF); color: var(--accent-foreground, #1D4ED8); font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 10.5px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Drafting Vellum & Prussian Rail",
+    "overview": "Bookify is a three-pane research and document analysis workspace built around the contrast between a deep Prussian-slate library rail (`#16222F`) and a bright vellum reading stream (`#FAFBFD`) paired with a cool drafting-well document viewer (`#F1F4F8`). Every visual decision favors sustained reading legibility and fast verification: prose sits in a `66ch` column anchored by a `2px` drafting-blue rule, and every claim links directly to a tabular monospace coordinate (`p. 4`, `chunk 2`) that jumps the live viewer to the exact source location.\n\nThe interface rejects rounded SaaS cards, drop shadows, and decorative gradients in favor of sharp `0px` geometry, `1px` structural hairlines, and quiet tonal surface stepping. Both light and dark themes share the same architectural grid, shifting in dark mode to deep slate (`#0F172A` canvas, `#0B111A` rail and well, `#16222F` card surfaces) with luminous blue (`#3B82F6`) accents.",
+    "keyCharacteristics": [
+      "Zero-radius drafting geometry (`0px` across all containers, buttons, inputs, and citation chips).",
+      "Prussian-slate left library rail (`264px`) anchoring light vellum (`#FAFBFD`) and drafting-well (`#F1F4F8`) panes.",
+      "Flat elevation model using `1px` hairlines (`#E2E8F0`) and tonal contrast instead of box shadows.",
+      "`IBM Plex Sans` for UI and dense prose paired with `IBM Plex Mono` (`tabular-nums`) for coordinates, counts, and metadata labels."
+    ],
+    "rules": [
+      {
+        "name": "The Rare Blue Rule",
+        "body": "Drafting Blue (`#2563EB`) is reserved strictly for primary actions, active selection indicators, and navigable citation coordinates so clickable evidence stands out immediately from prose.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rail Contrast Rule",
+        "body": "The library rail stays dark (`#16222F` in light mode, `#0B111A` in dark mode) to anchor the workspace edge and separate document switching from reading.",
+        "section": "colors"
+      },
+      {
+        "name": "The 66ch Measure Rule",
+        "body": "Assistant responses are capped at `66ch` (`max-w-[66ch]`) inside a `720px` centered stream so long analytical answers remain scannable.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Coordinate Rule",
+        "body": "All page numbers, chunk counts, document counters, and guest chat quotas use `IBM Plex Mono` with `tabular-nums` so numbers never jitter as state updates.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces carry zero elevation shadows at rest or on hover; interactive state changes use background tint shifts, border-color transitions, or `2px` accent rules.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every pane, button, input, and citation tag at `0px` border radius to preserve the drafting-vellum geometry.",
+      "Do pair `IBM Plex Mono` (`tabular-nums`) with all page coordinates, chunk counts, and uppercase micro-labels.",
+      "Do use `1px` hairlines and tonal surface stepping (`#16222F`, `#FAFBFD`, `#FFFFFF`, `#F1F4F8`) instead of shadows to separate regions.",
+      "Do anchor assistant responses with a `2px` Drafting Blue left rule and cap prose width at `66ch`."
+    ],
+    "donts": [
+      "Don't introduce `box-shadow` elevation, blurred glass panels, or rounded pill buttons anywhere in the workspace.",
+      "Don't use Drafting Blue (`#2563EB`) for decorative backgrounds or non-interactive badges; keep it tied to actions, active states, and citations.",
+      "Don't replace the dark Prussian-slate rail (`#16222F`) with a white sidebar in light mode; the dark-to-light edge contrast is structural."
+    ]
+  }
+}

@@ -246,7 +246,6 @@ export default function PdfChatShell() {
   const uploadDisabled = isPreparing || (!uploadAllowed && !isAuthenticated);
   const isChatEmpty =
     !document &&
-    !workspace.isWorkspaceLoading &&
     chat.messages.every((message) => message.id === "welcome");
   const showStarters =
     documentReady && chat.messages.every((message) => message.role !== "user");
@@ -256,11 +255,11 @@ export default function PdfChatShell() {
       ? "Guest limit reached — log in to continue"
       : documentReady
         ? chat.isSending
-          ? "Waiting for the response…"
+          ? "Streaming response…"
           : "Enter to send · Shift + Enter for a new line"
         : document
-          ? "Document is indexing…"
-          : "Add a document to enable chat";
+          ? "Indexing in progress — questions unlock when ready"
+          : "PDF, DOCX, TXT, or Markdown · Guest mode: 1 file, 3 chats";
 
   return (
     <main className="app-canvas relative flex h-[100dvh] w-full overflow-hidden">
@@ -294,9 +293,9 @@ export default function PdfChatShell() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 xl:hidden">
+        <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar px-3 text-sidebar-foreground xl:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex size-6 shrink-0 items-center justify-center bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+            <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
               B
             </div>
             {documents.length > 1 ? (
@@ -306,27 +305,31 @@ export default function PdfChatShell() {
                   void handleSelectDocument(event.target.value)
                 }
                 aria-label="Switch document"
-                className="max-w-[170px] truncate bg-foreground/[0.05] px-2 py-1 text-[11px] text-foreground outline-none"
+                className="max-w-[170px] truncate border border-sidebar-border bg-white/[0.06] px-2 py-1 text-[11.5px] text-white outline-none"
               >
                 {documents.map((doc) => (
-                  <option key={doc.documentId} value={doc.documentId}>
+                  <option
+                    key={doc.documentId}
+                    value={doc.documentId}
+                    className="bg-sidebar text-white"
+                  >
                     {doc.fileName}
                   </option>
                 ))}
               </select>
             ) : (
-              <p className="truncate text-[13px] font-semibold tracking-tight">
+              <p className="truncate text-[13.5px] font-semibold tracking-tight text-white">
                 Bookify
               </p>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="flex size-8 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               {theme === "dark" ? (
                 <Sun className="size-4" />
@@ -339,7 +342,7 @@ export default function PdfChatShell() {
               onClick={() => setShowUrlImport(true)}
               disabled={uploadDisabled}
               aria-label="Import URL"
-              className="flex size-8 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
+              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
             >
               <Link2 className="size-4" />
             </button>
@@ -348,7 +351,7 @@ export default function PdfChatShell() {
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadDisabled}
               aria-label="Add document"
-              className="flex size-8 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
+              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
             >
               {isPreparing ? (
                 <LoaderCircle className="size-4 animate-spin" />
@@ -360,7 +363,7 @@ export default function PdfChatShell() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex h-8 items-center px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                className="flex h-8 items-center px-2 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 Sign out
               </button>
@@ -368,7 +371,7 @@ export default function PdfChatShell() {
               <button
                 type="button"
                 onClick={() => openAuth("sign-in")}
-                className="flex h-7 items-center gap-1.5 bg-primary px-2.5 text-[11px] font-medium text-primary-foreground"
+                className="flex h-7 items-center gap-1.5 bg-sidebar-primary px-2.5 text-[11px] font-medium text-sidebar-primary-foreground"
               >
                 <LogIn className="size-3.5" />
                 Log in
@@ -378,18 +381,18 @@ export default function PdfChatShell() {
         </div>
 
         {/* Mobile pane switcher */}
-        <div className="flex shrink-0 gap-1 px-2 pb-1 md:hidden">
-          {(["document", "chat"] as const).map((tab) => (
+        <div className="flex shrink-0 border-b border-border bg-card md:hidden">
+          {(["chat", "document"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setMobileTab(tab)}
               aria-pressed={mobileTab === tab}
               className={cn(
-                "flex h-8 flex-1 items-center justify-center text-[11px] font-medium capitalize transition-colors",
+                "flex h-9 flex-1 items-center justify-center border-b-2 text-[12px] font-medium capitalize transition-colors",
                 mobileTab === tab
-                  ? "bg-foreground/[0.07] text-foreground"
-                  : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               {tab}
@@ -400,8 +403,228 @@ export default function PdfChatShell() {
         <div className="flex min-h-0 flex-1">
           <section
             className={cn(
-              "min-h-0 min-w-0 flex-1 md:flex",
-              mobileTab === "document" ? "flex" : "hidden"
+              "min-h-0 min-w-0 flex-1 border-r border-border bg-background md:flex",
+              mobileTab === "chat" ? "flex" : "hidden"
+            )}
+          >
+            <PdfDropzone
+              onFile={(file) => void handleUpload(file)}
+              onInvalid={(message) => chat.appendAssistant(message)}
+              disabled={uploadDisabled}
+              isUploading={isPreparing}
+              progress={uploadProgress}
+              className="flex h-full min-h-0 w-full min-w-0 flex-col"
+            >
+              <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      document?.status === "ready"
+                        ? "bg-emerald-500"
+                        : document?.status === "failed"
+                          ? "bg-destructive"
+                          : document
+                            ? "animate-pulse bg-amber-500"
+                            : "bg-muted-foreground/40"
+                    )}
+                  />
+                  <span
+                    title={document?.fileName ?? "Workspace"}
+                    className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight text-foreground"
+                  >
+                    {document ? document.fileName : "Workspace"}
+                  </span>
+                </div>
+                <span className="shrink-0 border border-primary/25 bg-accent px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] tabular-nums text-accent-foreground">
+                  {document
+                    ? document.stalled
+                      ? "Stalled"
+                      : `${statusText[document.status]}${
+                          document.chunksIndexed
+                            ? ` · ${document.chunksIndexed} chunks`
+                            : ""
+                        } · p. ${viewerPage}`
+                    : "Idle"}
+                </span>
+              </div>
+
+              <ScrollArea
+                viewportRef={messagesViewportRef}
+                onScroll={handleMessagesScroll}
+                className="flex-1"
+              >
+                {isChatEmpty ? (
+                  <div className="flex h-full items-center justify-center px-6 py-10">
+                    <div className="flex w-full max-w-[360px] flex-col gap-4 border border-border bg-card p-6">
+                      <div className="flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
+                        <FileText className="size-4" />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <h1 className="text-[16px] font-semibold tracking-tight text-foreground">
+                          Start with a document
+                        </h1>
+                        <p className="text-[12.5px] leading-5 text-muted-foreground">
+                          Drop a PDF, DOCX, TXT, or Markdown file anywhere in this
+                          pane, or import a URL. Every answer links straight to its
+                          source page.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={uploadDisabled}
+                          className="inline-flex h-8 w-fit items-center gap-2 bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {isPreparing ? (
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                          ) : (
+                            <FileText className="size-3.5" />
+                          )}
+                          Choose document
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowUrlImport(true)}
+                          disabled={uploadDisabled}
+                          className="inline-flex h-8 w-fit items-center gap-2 border border-border bg-background px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Link2 className="size-3.5" />
+                          Import URL
+                        </button>
+                      </div>
+                      {!uploadAllowed && !isAuthenticated ? (
+                        <p className="text-[11.5px] leading-5 text-muted-foreground">
+                          Guest upload already used.{" "}
+                          <button
+                            type="button"
+                            onClick={() => openAuth("sign-in")}
+                            className="font-medium text-primary underline underline-offset-4"
+                          >
+                            Log in
+                          </button>{" "}
+                          to add another file.
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 px-6 py-6">
+                    {chat.messages.map((message) => (
+                      <ChatMessage
+                        key={message.id}
+                        message={message}
+                        onRetry={(retryPrompt) =>
+                          void chat.handleSend(retryPrompt)
+                        }
+                        onCitationClick={handleCitationClick}
+                      />
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+
+              <div className="shrink-0 border-t border-border bg-background px-5 pb-4 pt-3">
+                {showStarters ? (
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {starterPrompts.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => chat.setPrompt(item)}
+                        className="border border-border bg-card px-2.5 py-1 text-left text-[11.5px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="border border-input bg-card focus-within:border-primary">
+                  <Textarea
+                    value={chat.prompt}
+                    onChange={(event) => chat.setPrompt(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        if (canSend) {
+                          void chat.handleSend();
+                        }
+                      }
+                    }}
+                    placeholder={
+                      documentReady
+                        ? "Ask a question grounded in this document…"
+                        : document
+                          ? "Wait until indexing finishes…"
+                          : "Add a document to enable chat"
+                    }
+                    disabled={
+                      !documentReady ||
+                      chat.isSending ||
+                      (limitReached && !isAuthenticated)
+                    }
+                    className="max-h-40 min-h-[52px] resize-none border-0 bg-transparent px-3.5 py-3 text-[13.5px] leading-6 focus-visible:ring-0"
+                  />
+
+                  <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadDisabled}
+                      aria-label={document ? "Replace document" : "Upload document"}
+                      className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {isPreparing ? (
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                      ) : (
+                        <Paperclip className="size-3.5" />
+                      )}
+                    </button>
+
+                    <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground">
+                      {document?.fileName ?? "No document loaded"}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={
+                        chat.isSending
+                          ? chat.handleStop
+                          : () => void chat.handleSend()
+                      }
+                      disabled={!chat.isSending && !canSend}
+                      aria-label={
+                        chat.isSending ? "Stop generating" : "Send message"
+                      }
+                      className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      {chat.isSending ? (
+                        <Square className="size-3" />
+                      ) : (
+                        <ArrowUp className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <p className="mt-1.5 truncate px-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                  {composerHint}
+                </p>
+              </div>
+            </PdfDropzone>
+          </section>
+
+          <section
+            className={cn(
+              "min-h-0 min-w-0 bg-muted md:flex md:w-[45%] md:shrink-0 lg:w-[46%] xl:w-[500px] 2xl:w-[560px]",
+              mobileTab === "document" ? "flex flex-1 md:flex-none" : "hidden"
             )}
           >
             <DocumentPanel
@@ -423,229 +646,6 @@ export default function PdfChatShell() {
               }
               onRetry={document ? () => void handleRetryDocument() : undefined}
             />
-          </section>
-
-          <section
-            className={cn(
-              "min-h-0 min-w-0 bg-card/40 backdrop-blur-2xl md:flex md:w-[352px] md:shrink-0 lg:w-[380px] xl:w-[400px] 2xl:w-[440px]",
-              mobileTab === "chat" ? "flex" : "hidden"
-            )}
-          >
-            <PdfDropzone
-              onFile={(file) => void handleUpload(file)}
-              onInvalid={(message) => chat.appendAssistant(message)}
-              disabled={uploadDisabled}
-              isUploading={isPreparing}
-              progress={uploadProgress}
-              className="flex h-full min-h-0 w-full min-w-0 flex-col"
-            >
-              <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      document?.status === "ready"
-                        ? "bg-emerald-500"
-                        : document?.status === "failed"
-                          ? "bg-destructive"
-                          : document
-                            ? "animate-pulse bg-amber-500"
-                            : "bg-muted-foreground/40"
-                    )}
-                  />
-                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                    Assistant
-                  </span>
-                  {document ? (
-                    <span
-                      title={document.fileName}
-                      className="min-w-0 truncate text-[11px] text-muted-foreground/60"
-                    >
-                      {document.fileName}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
-                  {document
-                    ? document.stalled
-                      ? "Stalled"
-                      : statusText[document.status]
-                    : "Idle"}
-                </span>
-              </div>
-
-              <ScrollArea
-                viewportRef={messagesViewportRef}
-                onScroll={handleMessagesScroll}
-                className="flex-1"
-              >
-                {isChatEmpty ? (
-                  <div className="flex h-full items-center justify-center px-6 py-10">
-                    <div className="flex w-full max-w-[300px] flex-col gap-4">
-                      <div className="flex size-9 items-center justify-center bg-foreground/[0.05]">
-                        <FileText className="size-4 text-muted-foreground" />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <p className="text-[15px] font-semibold tracking-tight text-foreground">
-                          Start with a document
-                        </p>
-                        <p className="text-[12px] leading-5 text-muted-foreground">
-                          Drop a document anywhere in this panel, or choose a file.
-                          Guest mode includes one document and three questions.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={uploadDisabled}
-                          className="inline-flex h-8 w-fit items-center gap-2 bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {isPreparing ? (
-                            <LoaderCircle className="size-3.5 animate-spin" />
-                          ) : (
-                            <FileText className="size-3.5" />
-                          )}
-                          Choose document
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowUrlImport(true)}
-                          disabled={uploadDisabled}
-                          className="inline-flex h-8 w-fit items-center gap-2 bg-foreground/[0.05] px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-foreground/[0.09] disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Link2 className="size-3.5" />
-                          Import URL
-                        </button>
-                      </div>
-                      {!uploadAllowed && !isAuthenticated ? (
-                        <p className="text-[11px] leading-5 text-muted-foreground">
-                          Guest upload already used.{" "}
-                          <button
-                            type="button"
-                            onClick={() => openAuth("sign-in")}
-                            className="font-medium text-foreground underline underline-offset-4"
-                          >
-                            Log in
-                          </button>{" "}
-                          to add another file.
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 px-4 py-5">
-                    {chat.messages.map((message) => (
-                      <ChatMessage
-                        key={message.id}
-                        message={message}
-                        onRetry={(retryPrompt) =>
-                          void chat.handleSend(retryPrompt)
-                        }
-                        onCitationClick={handleCitationClick}
-                      />
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-
-              <div className="shrink-0 px-3 pb-3">
-                {showStarters ? (
-                  <div className="flex flex-col gap-0.5 pb-2">
-                    {starterPrompts.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => chat.setPrompt(item)}
-                        className="flex w-fit items-center gap-2 py-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        <span aria-hidden className="text-muted-foreground/40">
-                          ›
-                        </span>
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="bg-card/70 shadow-[0_1px_0_0_rgba(0,0,0,0.02),0_18px_48px_-32px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-                  <Textarea
-                    value={chat.prompt}
-                    onChange={(event) => chat.setPrompt(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        if (canSend) {
-                          void chat.handleSend();
-                        }
-                      }
-                    }}
-                    placeholder={
-                      documentReady
-                        ? "Ask about the document…"
-                        : document
-                          ? "Wait until indexing finishes"
-                          : "Add a document to enable chat"
-                    }
-                    disabled={
-                      !documentReady ||
-                      chat.isSending ||
-                      (limitReached && !isAuthenticated)
-                    }
-                    className="max-h-40 min-h-[52px] resize-none px-3 py-3 text-[13px] leading-6"
-                  />
-
-                  <div className="flex items-center gap-2 px-2 pb-2">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadDisabled}
-                      aria-label={document ? "Replace document" : "Upload document"}
-                      className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {isPreparing ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Paperclip className="size-3.5" />
-                      )}
-                    </button>
-
-                    <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground/60">
-                      {document?.fileName ?? "No document loaded"}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={
-                        chat.isSending
-                          ? chat.handleStop
-                          : () => void chat.handleSend()
-                      }
-                      disabled={!chat.isSending && !canSend}
-                      aria-label={
-                        chat.isSending ? "Stop generating" : "Send message"
-                      }
-                      className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-                    >
-                      {chat.isSending ? (
-                        <Square className="size-3" />
-                      ) : (
-                        <ArrowUp className="size-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <p className="mt-1.5 truncate px-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-muted-foreground/50">
-                  {composerHint}
-                </p>
-              </div>
-            </PdfDropzone>
           </section>
         </div>
       </div>

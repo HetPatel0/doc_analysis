@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Serif, Mona_Sans } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
 import "./globals.css";
 
-const ibmPlexSerif = IBM_Plex_Serif({
-  variable: "--font-ibm-plex-serif",
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: "--font-ibm-plex-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const monaSans = Mona_Sans({
-  variable: "--font-mona-sans",
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "Bookify",
   description:
-    "Upload a PDF and chat with its contents through a clean, focused interface.",
+    "Upload a PDF and interrogate its contents with citation-grounded answers beside the live source document.",
 };
 
 /**
@@ -36,7 +37,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${ibmPlexSerif.variable} ${monaSans.variable} h-full font-sans antialiased`}
+      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full font-sans antialiased`}
     >
       <body className="h-full overflow-hidden bg-background text-foreground">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

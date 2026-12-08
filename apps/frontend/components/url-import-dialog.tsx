@@ -60,14 +60,14 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
         type="button"
         aria-label="Close dialog"
         onClick={onClose}
-        className="absolute inset-0 bg-background/55 backdrop-blur-xl"
+        className="absolute inset-0 bg-slate-950/50"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="url-import-title"
-        className="glass-strong relative z-10 w-full max-w-[400px] p-6 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.65)]"
+        className="relative z-10 w-full max-w-[400px] border border-border bg-card p-6 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]"
       >
         <button
           type="button"
