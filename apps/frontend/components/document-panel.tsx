@@ -88,6 +88,7 @@ export function DocumentPanel({
   onRetry,
 }: DocumentPanelProps) {
   const [tab, setTab] = useState<"document" | "insights">("document");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (!document) {
     // While the workspace snapshot is still in flight, show a paper-shaped
@@ -122,13 +123,14 @@ export function DocumentPanel({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
-        <div className="flex h-full shrink-0 items-center gap-5">
+        <div role="tablist" aria-label="Document view" className="flex h-full shrink-0 items-center gap-5">
           <button
             type="button"
+            role="tab"
             onClick={() => setTab("document")}
-            aria-pressed={tab === "document"}
+            aria-selected={tab === "document"}
             className={cn(
-              "relative flex h-full items-center gap-1.5 border-b-2 text-[12.5px] font-medium transition-colors",
+              "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
               tab === "document"
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground"
@@ -139,10 +141,11 @@ export function DocumentPanel({
 
           <button
             type="button"
+            role="tab"
             onClick={() => setTab("insights")}
-            aria-pressed={tab === "insights"}
+            aria-selected={tab === "insights"}
             className={cn(
-              "relative flex h-full items-center gap-1.5 border-b-2 text-[12.5px] font-medium transition-colors",
+              "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
               tab === "insights"
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground"
@@ -155,24 +158,48 @@ export function DocumentPanel({
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           <p
             title={document.fileName}
-            className="hidden min-w-0 truncate font-mono text-[11px] tracking-[0.01em] text-muted-foreground sm:block"
+            className="hidden min-w-0 truncate font-mono text-[10px] tracking-[0.02em] text-muted-foreground sm:block"
           >
             {document.fileName}
           </p>
           {onDelete ? (
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={isDeleting}
-              aria-label="Delete document"
-              className="flex size-7 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isDeleting ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="size-3.5" />
-              )}
-            </button>
+            confirmingDelete ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmingDelete(false);
+                    onDelete();
+                  }}
+                  disabled={isDeleting}
+                  className="inline-flex h-7 items-center bg-destructive px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  {isDeleting ? "Deleting…" : "Confirm"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={isDeleting}
+                  className="inline-flex h-7 items-center border border-border px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={isDeleting}
+                aria-label="Delete document"
+                className="flex size-7 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isDeleting ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="size-3.5" />
+                )}
+              </button>
+            )
           ) : null}
         </div>
       </div>

@@ -163,7 +163,7 @@ export function ChatMessage({
           type="button"
           onClick={() => onCitationClick(citation)}
           title={page ? `Jump to page ${page}` : `Jump to chunk ${chunk}`}
-          className="mx-0.5 inline-flex items-center border border-primary/30 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+          className="mx-0.5 inline-flex items-center border border-primary/30 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
         >
           {page ? `p. ${page}` : `chunk ${chunk}`}
         </button>
@@ -196,7 +196,12 @@ export function ChatMessage({
   }
 
   return (
-    <div className="group/msg flex w-full max-w-[66ch] flex-col gap-2 border-l-2 border-primary pl-4">
+    <div
+      className={cn(
+        "group/msg flex w-full max-w-[66ch] flex-col gap-2 border-l-2 pl-4",
+        message.error ? "border-destructive" : "border-primary"
+      )}
+    >
       <div className="flex items-center justify-between gap-3">
         <span
           className={cn(
@@ -207,7 +212,14 @@ export function ChatMessage({
           {message.error ? "Error" : "Assistant"}
         </span>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/msg:opacity-100">
+        <div
+          className={cn(
+            "flex items-center gap-1 transition-opacity focus-within:opacity-100",
+            message.error
+              ? "opacity-100"
+              : "opacity-70 sm:opacity-0 sm:group-hover/msg:opacity-100"
+          )}
+        >
           {canRetry ? (
             <button
               type="button"
@@ -267,14 +279,14 @@ export function ChatMessage({
                     ? `Jump to page ${citation.page}`
                     : `Jump to chunk ${citation.chunk}`
                 }
-                className="border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                className="border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 {pageLabel(citation)}
               </button>
             ) : (
               <span
                 key={citationKey(citation, index)}
-                className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground"
+                className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground"
               >
                 {pageLabel(citation)}
               </span>

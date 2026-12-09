@@ -259,7 +259,7 @@ export default function PdfChatShell() {
           : "Enter to send · Shift + Enter for a new line"
         : document
           ? "Indexing in progress — questions unlock when ready"
-          : "PDF, DOCX, TXT, or Markdown · Guest mode: 1 file, 3 chats";
+          : "PDF, DOCX, TXT, MD · Guest: 1 file, 3 chats";
 
   return (
     <main className="app-canvas relative flex h-[100dvh] w-full overflow-hidden">
@@ -363,7 +363,7 @@ export default function PdfChatShell() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex h-8 items-center px-2 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="flex h-8 items-center px-2 text-[12px] font-medium text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 Sign out
               </button>
@@ -371,7 +371,7 @@ export default function PdfChatShell() {
               <button
                 type="button"
                 onClick={() => openAuth("sign-in")}
-                className="flex h-7 items-center gap-1.5 bg-sidebar-primary px-2.5 text-[11px] font-medium text-sidebar-primary-foreground"
+                className="flex h-7 items-center gap-1.5 bg-sidebar-primary px-2.5 text-[12px] font-medium text-sidebar-primary-foreground"
               >
                 <LogIn className="size-3.5" />
                 Log in
@@ -380,32 +380,44 @@ export default function PdfChatShell() {
           </div>
         </div>
 
-        {/* Mobile pane switcher */}
-        <div className="flex shrink-0 border-b border-border bg-card md:hidden">
-          {(["chat", "document"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setMobileTab(tab)}
-              aria-pressed={mobileTab === tab}
-              className={cn(
-                "flex h-9 flex-1 items-center justify-center border-b-2 text-[12px] font-medium capitalize transition-colors",
-                mobileTab === tab
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        {/* Mobile pane switcher — only shown when a document is active */}
+        {document ? (
+          <div
+            role="tablist"
+            aria-label="Workspace view"
+            className="flex shrink-0 border-b border-border bg-card md:hidden"
+          >
+            {(["chat", "document"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                onClick={() => setMobileTab(tab)}
+                aria-selected={mobileTab === tab}
+                className={cn(
+                  "flex h-9 flex-1 items-center justify-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
+                  mobileTab === tab
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span>{tab === "chat" ? "Chat" : "Document"}</span>
+                {tab === "document" ? (
+                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                    p. {viewerPage}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="flex min-h-0 flex-1">
           <section
             className={cn(
               "min-h-0 min-w-0 flex-1 bg-background md:flex",
-              (document || workspace.isWorkspaceLoading) && "border-r border-border",
-              mobileTab === "chat" ? "flex" : "hidden"
+              document && "border-r border-border",
+              !document || mobileTab === "chat" ? "flex" : "hidden"
             )}
           >
             <PdfDropzone
@@ -438,7 +450,14 @@ export default function PdfChatShell() {
                     {document ? document.fileName : "Workspace"}
                   </span>
                 </div>
-                <span className="shrink-0 border border-primary/25 bg-accent px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] tabular-nums text-accent-foreground">
+                <span
+                  className={cn(
+                    "shrink-0 border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] tabular-nums",
+                    document?.status === "failed" || document?.stalled
+                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : "border-border bg-secondary text-muted-foreground"
+                  )}
+                >
                   {document
                     ? document.stalled
                       ? "Stalled"
@@ -458,57 +477,80 @@ export default function PdfChatShell() {
               >
                 {isChatEmpty ? (
                   <div className="flex h-full items-center justify-center px-6 py-10">
-                    <div className="flex w-full max-w-[360px] flex-col gap-4 border border-border bg-card p-6">
-                      <div className="flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
-                        <FileText className="size-4" />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <h1 className="text-[16px] font-semibold tracking-tight text-foreground">
-                          Start with a document
-                        </h1>
-                        <p className="text-[12.5px] leading-5 text-muted-foreground">
-                          Drop a PDF, DOCX, TXT, or Markdown file anywhere in this
-                          pane, or import a URL. Every answer links straight to its
-                          source page.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={uploadDisabled}
-                          className="inline-flex h-8 w-fit items-center gap-2 bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {isPreparing ? (
-                            <LoaderCircle className="size-3.5 animate-spin" />
-                          ) : (
-                            <FileText className="size-3.5" />
-                          )}
-                          Choose document
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowUrlImport(true)}
-                          disabled={uploadDisabled}
-                          className="inline-flex h-8 w-fit items-center gap-2 border border-border bg-background px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Link2 className="size-3.5" />
-                          Import URL
-                        </button>
-                      </div>
-                      {!uploadAllowed && !isAuthenticated ? (
-                        <p className="text-[11.5px] leading-5 text-muted-foreground">
-                          Guest upload already used.{" "}
+                    <div className="flex w-full max-w-[420px] flex-col border border-border bg-card">
+                      <div className="flex flex-col gap-4 p-6">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
+                            <FileText className="size-4" />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {["PDF", "DOCX", "TXT", "MD", "URL"].map((fmt) => (
+                              <span
+                                key={fmt}
+                                className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] text-muted-foreground"
+                              >
+                                {fmt}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <h1 className="text-[16px] font-semibold tracking-tight text-foreground">
+                            Start with a document
+                          </h1>
+                          <p className="text-[12px] leading-5 text-muted-foreground">
+                            Drop a file anywhere in this pane or import a web
+                            page. Every answer links straight to its source page
+                            and chunk.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => openAuth("sign-in")}
-                            className="font-medium text-primary underline underline-offset-4"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploadDisabled}
+                            className="inline-flex h-8 w-fit items-center gap-2 bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            Log in
-                          </button>{" "}
-                          to add another file.
-                        </p>
-                      ) : null}
+                            {isPreparing ? (
+                              <LoaderCircle className="size-3.5 animate-spin" />
+                            ) : (
+                              <FileText className="size-3.5" />
+                            )}
+                            Choose document
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowUrlImport(true)}
+                            disabled={uploadDisabled}
+                            className="inline-flex h-8 w-fit items-center gap-2 border border-border bg-background px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Link2 className="size-3.5" />
+                            Import URL
+                          </button>
+                        </div>
+                        {!uploadAllowed && !isAuthenticated ? (
+                          <p className="text-[12px] leading-5 text-muted-foreground">
+                            Guest upload already used.{" "}
+                            <button
+                              type="button"
+                              onClick={() => openAuth("sign-in")}
+                              className="font-medium text-primary underline underline-offset-4"
+                            >
+                              Log in
+                            </button>{" "}
+                            to add another file.
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-2 border-t border-border bg-background/60 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                        <div className="border-r border-border px-4 py-2.5">
+                          1. Load source
+                        </div>
+                        <div className="px-4 py-2.5">
+                          2. Verify by page
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -528,101 +570,103 @@ export default function PdfChatShell() {
               </ScrollArea>
 
               <div className="shrink-0 border-t border-border bg-background px-5 pb-4 pt-3">
-                {showStarters ? (
-                  <div className="mb-2.5 flex flex-wrap gap-1.5">
-                    {starterPrompts.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => chat.setPrompt(item)}
-                        className="border border-border bg-card px-2.5 py-1 text-left text-[11.5px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+                <div className="mx-auto w-full max-w-[720px]">
+                  {showStarters ? (
+                    <div className="mb-2.5 flex flex-wrap gap-1.5">
+                      {starterPrompts.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => chat.setPrompt(item)}
+                          className="border border-border bg-card px-2.5 py-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
 
-                <div className="border border-input bg-card focus-within:border-primary">
-                  <Textarea
-                    value={chat.prompt}
-                    onChange={(event) => chat.setPrompt(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        if (canSend) {
-                          void chat.handleSend();
+                  <div className="border border-input bg-card transition-colors focus-within:border-primary">
+                    <Textarea
+                      value={chat.prompt}
+                      onChange={(event) => chat.setPrompt(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          !event.shiftKey &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          if (canSend) {
+                            void chat.handleSend();
+                          }
                         }
+                      }}
+                      placeholder={
+                        documentReady
+                          ? "Ask a question grounded in this document…"
+                          : document
+                            ? "Wait until indexing finishes…"
+                            : "Add a document to enable chat"
                       }
-                    }}
-                    placeholder={
-                      documentReady
-                        ? "Ask a question grounded in this document…"
-                        : document
-                          ? "Wait until indexing finishes…"
-                          : "Add a document to enable chat"
-                    }
-                    disabled={
-                      !documentReady ||
-                      chat.isSending ||
-                      (limitReached && !isAuthenticated)
-                    }
-                    className="max-h-40 min-h-[52px] resize-none border-0 bg-transparent px-3.5 py-3 text-[13.5px] leading-6 focus-visible:ring-0"
-                  />
-
-                  <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadDisabled}
-                      aria-label={document ? "Replace document" : "Upload document"}
-                      className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {isPreparing ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Paperclip className="size-3.5" />
-                      )}
-                    </button>
-
-                    <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground">
-                      {document?.fileName ?? "No document loaded"}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={
-                        chat.isSending
-                          ? chat.handleStop
-                          : () => void chat.handleSend()
+                      disabled={
+                        !documentReady ||
+                        chat.isSending ||
+                        (limitReached && !isAuthenticated)
                       }
-                      disabled={!chat.isSending && !canSend}
-                      aria-label={
-                        chat.isSending ? "Stop generating" : "Send message"
-                      }
-                      className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
-                    >
-                      {chat.isSending ? (
-                        <Square className="size-3" />
-                      ) : (
-                        <ArrowUp className="size-4" />
-                      )}
-                    </button>
+                      className="max-h-40 min-h-[52px] resize-none border-0 bg-transparent px-3.5 py-3 text-[13.5px] leading-6 focus-visible:ring-0"
+                    />
+
+                    <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadDisabled}
+                        aria-label={document ? "Replace document" : "Upload document"}
+                        className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {isPreparing ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <Paperclip className="size-3.5" />
+                        )}
+                      </button>
+
+                      <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground">
+                        {document?.fileName ?? "No document loaded"}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={
+                          chat.isSending
+                            ? chat.handleStop
+                            : () => void chat.handleSend()
+                        }
+                        disabled={!chat.isSending && !canSend}
+                        aria-label={
+                          chat.isSending ? "Stop generating" : "Send message"
+                        }
+                        className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        {chat.isSending ? (
+                          <Square className="size-3" />
+                        ) : (
+                          <ArrowUp className="size-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                <p className="mt-1.5 truncate px-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                  {composerHint}
-                </p>
+                  <p className="mt-1.5 px-0.5 font-mono text-[10px] uppercase leading-4 tracking-[0.06em] text-muted-foreground">
+                    {composerHint}
+                  </p>
+                </div>
               </div>
             </PdfDropzone>
           </section>
 
-          {document || workspace.isWorkspaceLoading ? (
+          {document ? (
             <section
               className={cn(
                 "min-h-0 min-w-0 bg-muted md:flex md:w-[45%] md:shrink-0 lg:w-[46%] xl:w-[500px] 2xl:w-[560px]",

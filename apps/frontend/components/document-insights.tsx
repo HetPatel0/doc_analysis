@@ -50,7 +50,7 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
 
   return (
     <ScrollArea className="flex-1">
-      <div className="px-5 py-5">
+      <div className="divide-y divide-border px-5 py-5">
         {summary ? (
           <Section title="Summary">
             <p className="whitespace-pre-wrap text-[13.5px] leading-6 text-foreground/85">
@@ -106,20 +106,21 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
                 return (
                   <li key={`${index}-${item.question}`} className="flex flex-col gap-1.5">
                     <p className="text-[13.5px] leading-6 text-foreground/90">
-                      <span className="mr-2 font-mono text-[11px] text-muted-foreground/60">
+                      <span className="mr-2 font-mono text-[10px] tabular-nums text-muted-foreground">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       {item.question}
                     </p>
                     <button
                       type="button"
+                      aria-expanded={isOpen}
                       onClick={() =>
                         setOpenAnswers((current) => ({
                           ...current,
                           [index]: !current[index],
                         }))
                       }
-                      className="inline-flex w-fit items-center gap-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground"
+                      className="inline-flex w-fit items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground"
                     >
                       {isOpen ? (
                         <ChevronUp className="size-3" />
@@ -129,7 +130,7 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
                       {isOpen ? "Hide answer" : "Show answer"}
                     </button>
                     {isOpen ? (
-                      <p className="text-[13px] leading-6 text-muted-foreground">
+                      <p className="border-l-2 border-primary/50 bg-card px-3 py-2 text-[12px] leading-5 text-foreground/85">
                         {item.answer || "No answer generated."}
                       </p>
                     ) : null}

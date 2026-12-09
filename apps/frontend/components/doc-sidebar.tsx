@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Check,
   FileText,
   Link2,
   LoaderCircle,
@@ -11,6 +13,7 @@ import {
   Sun,
   Trash2,
   UserPlus,
+  X,
 } from "lucide-react";
 
 import { ScrollArea } from "@/components/scroll-area";
@@ -74,14 +77,16 @@ export function DocSidebar({
   onSignUp,
   onSignOut,
 }: DocSidebarProps) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
   return (
     <aside className="hidden h-full w-[264px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[11px] font-semibold text-sidebar-primary-foreground">
+          <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
             B
           </div>
-          <span className="truncate text-[14px] font-semibold tracking-tight text-white">
+          <span className="truncate text-[13.5px] font-semibold tracking-tight text-white">
             Bookify
           </span>
         </div>
@@ -89,7 +94,7 @@ export function DocSidebar({
           type="button"
           onClick={onUpload}
           disabled={uploadDisabled}
-          className="inline-flex h-7 shrink-0 items-center gap-1 bg-sidebar-primary px-2.5 text-[11.5px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-7 shrink-0 items-center gap-1 bg-sidebar-primary px-2.5 text-[12px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isUploading ? (
             <LoaderCircle className="size-3.5 animate-spin" />
@@ -136,6 +141,7 @@ export function DocSidebar({
             {documents.map((doc) => {
               const isActive = doc.documentId === activeDocumentId;
               const isDeleting = doc.documentId === deletingDocumentId;
+              const isConfirming = confirmingId === doc.documentId;
 
               return (
                 <li key={doc.documentId} className="border-b border-sidebar-border/60">
@@ -164,7 +170,7 @@ export function DocSidebar({
                       <p
                         title={doc.fileName}
                         className={cn(
-                          "truncate text-[12.5px] leading-5",
+                          "truncate text-[12px] leading-5",
                           isActive ? "font-semibold" : "font-medium"
                         )}
                       >
@@ -187,24 +193,59 @@ export function DocSidebar({
                         ) : null}
                       </div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onDelete(doc.documentId)}
-                      disabled={isDeleting}
-                      aria-label={`Delete ${doc.fileName}`}
-                      className={cn(
-                        "mt-0.5 flex size-6 shrink-0 items-center justify-center opacity-0 transition-[opacity,color] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50",
-                        isActive
-                          ? "text-sidebar-accent-foreground/60 hover:text-destructive"
-                          : "text-slate-400 hover:text-red-400"
-                      )}
-                    >
-                      {isDeleting ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="size-3.5" />
-                      )}
-                    </button>
+                    {isConfirming ? (
+                      <div className="mt-0.5 flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmingId(null);
+                            onDelete(doc.documentId);
+                          }}
+                          disabled={isDeleting}
+                          aria-label={`Confirm delete ${doc.fileName}`}
+                          className="flex size-6 items-center justify-center bg-destructive text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {isDeleting ? (
+                            <LoaderCircle className="size-3 animate-spin" />
+                          ) : (
+                            <Check className="size-3" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingId(null)}
+                          disabled={isDeleting}
+                          aria-label={`Cancel delete ${doc.fileName}`}
+                          className={cn(
+                            "flex size-6 items-center justify-center transition-colors",
+                            isActive
+                              ? "text-sidebar-accent-foreground/70 hover:text-sidebar-accent-foreground"
+                              : "text-slate-400 hover:text-white"
+                          )}
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingId(doc.documentId)}
+                        disabled={isDeleting}
+                        aria-label={`Delete ${doc.fileName}`}
+                        className={cn(
+                          "mt-0.5 flex size-6 shrink-0 items-center justify-center opacity-50 transition-[opacity,color] focus-visible:opacity-100 group-hover:opacity-100 sm:opacity-0 disabled:opacity-50",
+                          isActive
+                            ? "text-sidebar-accent-foreground/60 hover:text-destructive"
+                            : "text-slate-400 hover:text-red-400"
+                        )}
+                      >
+                        {isDeleting ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -238,7 +279,7 @@ export function DocSidebar({
               <span className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
                 {(userEmail ?? "U").slice(0, 1).toUpperCase()}
               </span>
-              <span className="truncate text-[11.5px] text-slate-200">
+              <span className="truncate text-[12px] text-slate-200">
                 {userEmail ?? "Signed in"}
               </span>
             </div>
@@ -268,7 +309,7 @@ export function DocSidebar({
             <button
               type="button"
               onClick={onSignIn}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 border border-sidebar-border bg-white/[0.04] text-[11px] font-medium text-slate-100 transition-colors hover:bg-white/[0.1]"
+              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 border border-sidebar-border bg-white/[0.04] text-[12px] font-medium text-slate-100 transition-colors hover:bg-white/[0.1]"
             >
               <LogIn className="size-3.5" />
               Log in
@@ -276,7 +317,7 @@ export function DocSidebar({
             <button
               type="button"
               onClick={onSignUp}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-sidebar-primary text-[11px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90"
+              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-sidebar-primary text-[12px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90"
             >
               <UserPlus className="size-3.5" />
               Sign up

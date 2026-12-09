@@ -58,6 +58,7 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Close dialog"
         onClick={onClose}
         className="absolute inset-0 bg-slate-950/50"
@@ -67,7 +68,7 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="url-import-title"
-        className="relative z-10 w-full max-w-[400px] border border-border bg-card p-6 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]"
+        className="relative z-10 w-full max-w-[400px] border border-border bg-card p-6"
       >
         <button
           type="button"
@@ -79,16 +80,16 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
         </button>
 
         <div className="flex flex-col gap-1.5 pr-8">
-          <div className="mb-3 flex size-9 items-center justify-center bg-primary/10 text-primary">
+          <div className="mb-3 flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
             <Link2 className="size-4" />
           </div>
           <h2
             id="url-import-title"
-            className="text-[15px] font-semibold tracking-tight text-foreground"
+            className="text-[16px] font-semibold tracking-tight text-foreground"
           >
             Import a web page
           </h2>
-          <p className="text-[11.5px] leading-5 text-muted-foreground">
+          <p className="text-[12px] leading-5 text-muted-foreground">
             Fetch the readable text from one page. Crawling and PDF links are
             not supported.
           </p>
@@ -96,7 +97,7 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
 
         <form className="mt-5 flex flex-col gap-3" onSubmit={handleSubmit}>
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               Page URL
             </span>
             <Input
@@ -118,7 +119,7 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
           </label>
 
           {error ? (
-            <p className="bg-destructive/10 px-3 py-2 text-[11.5px] leading-5 text-destructive">
+            <p className="border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] leading-5 text-destructive">
               {error}
             </p>
           ) : null}
@@ -126,7 +127,7 @@ export function UrlImportDialog({ onClose, onImport }: UrlImportDialogProps) {
           <button
             type="submit"
             disabled={isPending}
-            className="mt-1 inline-flex h-9 items-center justify-center gap-2 bg-primary text-[12.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 inline-flex h-9 items-center justify-center gap-2 bg-primary text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? (
               <LoaderCircle className="size-4 animate-spin" />

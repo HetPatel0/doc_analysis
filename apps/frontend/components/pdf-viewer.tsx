@@ -144,8 +144,8 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
     >
       {loadError ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-[13px] text-foreground">Could not render the PDF</p>
-          <p className="max-w-sm text-[11px] leading-5 text-muted-foreground">
+          <p className="text-[13.5px] font-medium text-foreground">Could not render the PDF</p>
+          <p className="max-w-sm text-[12px] leading-5 text-muted-foreground">
             {loadError}
           </p>
           <button
@@ -154,7 +154,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
               setLoadError(null);
               setReloadKey((current) => current + 1);
             }}
-            className="mt-1 bg-foreground/[0.06] px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-foreground/[0.1]"
+            className="mt-1 border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             Try again
           </button>
@@ -208,7 +208,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
                     onRenderSuccess={() => setRenderedToken(renderToken)}
-                    className="block bg-white shadow-[0_1px_2px_rgba(15,17,21,0.10),0_24px_56px_-28px_rgba(15,17,21,0.45)]"
+                    className="block border border-border bg-white"
                   />
                 </Document>
               </div>
@@ -224,12 +224,12 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             onClick={() => onPageChange(clampPage(page - 1))}
             disabled={page <= 1}
             aria-label="Previous page"
-            className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronLeft className="size-3.5" />
           </button>
 
-          <div className="flex items-center text-[11px] text-muted-foreground">
+          <div className="flex items-center font-mono text-[10px] text-muted-foreground">
             <input
               type="number"
               min={1}
@@ -237,9 +237,9 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
               value={page}
               onChange={(event) => handlePageInput(event.target.value)}
               aria-label="Page number"
-              className="h-6 w-8 bg-transparent text-center tabular-nums text-foreground outline-none [appearance:textfield] hover:bg-foreground/[0.06] focus:bg-foreground/[0.06] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-7 w-9 bg-transparent text-center text-[12px] tabular-nums text-foreground [appearance:textfield] hover:bg-foreground/[0.06] focus:bg-foreground/[0.06] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-            <span className="px-0.5 tabular-nums">/ {numPages || "–"}</span>
+            <span className="px-0.5 text-[12px] tabular-nums">/ {numPages || "–"}</span>
           </div>
 
           <button
@@ -247,7 +247,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             onClick={() => onPageChange(clampPage(page + 1))}
             disabled={!numPages || page >= numPages}
             aria-label="Next page"
-            className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronRight className="size-3.5" />
           </button>
@@ -259,7 +259,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             onClick={() => adjustZoom(-ZOOM_STEP)}
             disabled={zoom <= MIN_ZOOM}
             aria-label="Zoom out"
-            className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <Minus className="size-3.5" />
           </button>
@@ -268,7 +268,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             type="button"
             onClick={() => setZoom(1)}
             aria-label="Reset zoom"
-            className="h-6 min-w-9 px-1 text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="h-7 min-w-10 px-1.5 font-mono text-[10px] tabular-nums text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -278,7 +278,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             onClick={() => adjustZoom(ZOOM_STEP)}
             disabled={zoom >= MAX_ZOOM}
             aria-label="Zoom in"
-            className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <Plus className="size-3.5" />
           </button>
@@ -288,7 +288,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
             target="_blank"
             rel="noreferrer"
             aria-label="Open PDF in a new tab"
-            className="ml-1 flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="ml-1 flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           >
             <ExternalLink className="size-3.5" />
           </a>

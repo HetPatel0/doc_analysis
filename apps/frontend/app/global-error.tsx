@@ -24,15 +24,39 @@ export default function GlobalError({
             minHeight: "100dvh",
             alignItems: "center",
             justifyContent: "center",
-            padding: "1rem",
-            fontFamily: "system-ui, sans-serif",
+            padding: "1.25rem",
+            backgroundColor: "#FAFBFD",
+            color: "#0F172A",
+            fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif",
           }}
         >
-          <div style={{ maxWidth: "28rem", textAlign: "center" }}>
-            <h2 style={{ fontSize: "1.125rem", fontWeight: 600 }}>
+          <div
+            style={{
+              maxWidth: "24rem",
+              border: "1px solid #E2E8F0",
+              backgroundColor: "#FFFFFF",
+              padding: "1.5rem",
+              textAlign: "left",
+            }}
+          >
+            <h2
+              style={{
+                fontSize: "1rem",
+                fontWeight: 600,
+                letterSpacing: "-0.02em",
+                margin: 0,
+              }}
+            >
               Something went wrong
             </h2>
-            <p style={{ color: "#666", marginTop: "0.5rem" }}>
+            <p
+              style={{
+                color: "#475569",
+                fontSize: "0.75rem",
+                lineHeight: 1.67,
+                marginTop: "0.5rem",
+              }}
+            >
               The app hit an unexpected error. The issue has been reported.
             </p>
             <button
@@ -43,14 +67,17 @@ export default function GlobalError({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "0.5rem",
-                padding: "0.5rem 1rem",
-                background: "#1f2937",
-                color: "#fff",
+                height: "2rem",
+                padding: "0 0.875rem",
+                background: "#2563EB",
+                color: "#FFFFFF",
+                fontSize: "0.75rem",
+                fontWeight: 500,
                 border: "none",
                 cursor: "pointer",
               }}
             >
-              <RotateCcw style={{ width: "1rem", height: "1rem" }} />
+              <RotateCcw style={{ width: "0.875rem", height: "0.875rem" }} />
               Try again
             </button>
           </div>

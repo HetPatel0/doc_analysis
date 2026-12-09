@@ -100,7 +100,7 @@ export function PdfDropzone({
 
       {isUploading ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20">
-          <div className="border border-border bg-card px-3 py-2.5 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.22)]">
+          <div className="border border-primary/40 bg-card px-3 py-2.5">
             <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" />

@@ -195,7 +195,7 @@ export function TextViewer({ documentId, chunk }: TextViewerProps) {
               key={`${segment.chunk ?? "body"}-${index}`}
               data-chunk={segment.chunk ?? undefined}
               className={cn(
-                "whitespace-pre-wrap break-words rounded-sm px-2 py-0.5 transition-colors",
+                "whitespace-pre-wrap break-words px-2 py-0.5 transition-colors",
                 segment.chunk !== null &&
                   segment.chunk === chunk &&
                   "bg-amber-500/10 ring-1 ring-amber-500/20"

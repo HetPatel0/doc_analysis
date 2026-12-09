@@ -71,6 +71,7 @@ export function AuthForm({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Close dialog"
         onClick={onClose}
         className="absolute inset-0 bg-slate-950/50"
@@ -80,7 +81,7 @@ export function AuthForm({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="relative z-10 w-full max-w-[380px] border border-border bg-card p-6 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]"
+        className="relative z-10 w-full max-w-[380px] border border-border bg-card p-6"
       >
         <button
           type="button"
@@ -92,7 +93,7 @@ export function AuthForm({
         </button>
 
         <div className="flex flex-col gap-1.5 pr-8">
-          <div className="mb-3 flex size-9 items-center justify-center bg-primary/10 text-primary">
+          <div className="mb-3 flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
             {mode === "sign-in" ? (
               <LogIn className="size-4" />
             ) : (
@@ -101,11 +102,11 @@ export function AuthForm({
           </div>
           <h2
             id="auth-title"
-            className="text-[15px] font-semibold tracking-tight text-foreground"
+            className="text-[16px] font-semibold tracking-tight text-foreground"
           >
             {mode === "sign-in" ? "Welcome back" : "Create your account"}
           </h2>
-          <p className="text-[11.5px] leading-5 text-muted-foreground">
+          <p className="text-[12px] leading-5 text-muted-foreground">
             {mode === "sign-in"
               ? "Log in to keep your library and continue chatting."
               : "Guest mode is limited to one document and three chats."}
@@ -115,7 +116,7 @@ export function AuthForm({
         <form className="mt-5 flex flex-col gap-3" onSubmit={handleSubmit}>
           {mode === "sign-up" ? (
             <label className="flex flex-col gap-1.5">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 Full name
               </span>
               <Input
@@ -123,13 +124,14 @@ export function AuthForm({
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Ada Lovelace"
                 autoComplete="name"
+                autoFocus
                 required
               />
             </label>
           ) : null}
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               Email
             </span>
             <Input
@@ -138,12 +140,13 @@ export function AuthForm({
               placeholder="you@example.com"
               type="email"
               autoComplete="email"
+              autoFocus={mode === "sign-in"}
               required
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               Password
             </span>
             <Input
@@ -159,7 +162,7 @@ export function AuthForm({
           </label>
 
           {error ? (
-            <p className="bg-destructive/10 px-3 py-2 text-[11.5px] leading-5 text-destructive">
+            <p className="border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] leading-5 text-destructive">
               {error}
             </p>
           ) : null}
@@ -167,7 +170,7 @@ export function AuthForm({
           <button
             type="submit"
             disabled={isPending}
-            className="mt-1 inline-flex h-9 items-center justify-center gap-2 bg-primary text-[12.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 inline-flex h-9 items-center justify-center gap-2 bg-primary text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? (
               <LoaderCircle className="size-4 animate-spin" />
@@ -178,7 +181,7 @@ export function AuthForm({
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[11px] text-muted-foreground">
+        <p className="mt-4 text-center text-[12px] text-muted-foreground">
           {mode === "sign-in" ? "No account yet?" : "Already have an account?"}
           <button
             type="button"
