@@ -20,8 +20,7 @@
 2. Deployment is documented and CI-tested, but no staging environment has been
    smoke-tested from the repo; failure recovery (restart mid-index, Neon blip,
    Mistral 429) is only unit-tested.
-3. `pdf-chat-shell.tsx` is ~915 lines even after the hooks split — still the
-   riskiest file to change.
+3. `pdf-chat-shell.tsx` is ~470 lines (down from ~915 after extracting `document-panel`, `chat-panel`, and `chat-composer`).
 4. Legacy artifacts (`chroma_db/`, `.venv.broken-*`) and stale docs make the
    repo harder to reason about after the pgvector migration.
 5. No request tracing across frontend → backend, and no alerting on stalled or
@@ -107,7 +106,7 @@ No new user-facing features in this phase.
 
 | # | Task | Why now | Touches |
 |---|------|---------|---------|
-| 4.1 | Finish the frontend split: `pdf-chat-shell.tsx` → container + `document-panel` / `chat-panel` / `composer` | 915 lines is the top regression risk for every future change | `components/pdf-chat-shell.tsx`, `components/` |
+| 4.1 | Finish the frontend split: `pdf-chat-shell.tsx` → container + `document-panel` / `chat-panel` / `chat-composer` | ✅ Extracted `document-panel.tsx`, `chat-panel.tsx`, `chat-composer.tsx` | `components/pdf-chat-shell.tsx`, `components/` |
 | 4.2 | End-to-end tests (Playwright): signup → upload PDF/DOCX/TXT/URL → index → stream chat → citations → delete → refresh history | Unit tests do not prove the real flows work together | `apps/frontend/e2e/`, CI |
 | 4.3 | Soak/load test: N concurrent uploads + chats, watch memory, DB connections, index queue, SSE latency | Catches leaks and pool exhaustion before users do | `scripts/`, Railway staging |
 | 4.4 | Failure drills: restart backend mid-index, kill DB connection, simulate Mistral 429/timeout, full disk, watchdog auto-retry; assert no orphaned/duplicate chunks | The watchdog is only unit-tested today | `app/services/documents.py`, `store.py` |
@@ -137,8 +136,8 @@ Do not start until Phase 4 exit criteria are met.
 ## Recommended build order (TL;DR)
 
 ```
-Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7
-Now:     4.1 → 4.2 → 4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
+Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1
+Now:     4.2 → 4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
 Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 
