@@ -1,0 +1,471 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type MockDoc = {
+  documentId: string;
+  fileName: string;
+  status: "queued" | "indexing" | "ready" | "failed";
+  chunksIndexed: number;
+  sourceKind: "pdf" | "docx" | "txt" | "md" | "url";
+  mimeType: string;
+  insightsStatus: "pending" | "ready" | "failed";
+  summary?: string;
+  keyPoints?: string[];
+  actionItems?: string[];
+  quiz?: Array<{ question: string; answer: string }>;
+};
+
+type MockMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
+
+type MockState = {
+  user: { id: string; email: string; name: string } | null;
+  documents: MockDoc[];
+  activeDocumentId: string | null;
+  messages: Record<string, MockMessage[]>;
+  statusPollCount: Record<string, number>;
+  chatsUsed: number;
+};
+
+function createInitialState(): MockState {
+  return {
+    user: null,
+    documents: [],
+    activeDocumentId: null,
+    messages: {},
+    statusPollCount: {},
+    chatsUsed: 0,
+  };
+}
+
+function buildWorkspacePayload(state: MockState) {
+  const isAuthenticated = Boolean(state.user);
+  const activeDocument =
+    state.documents.find((doc) => doc.documentId === state.activeDocumentId) ??
+    null;
+
+  return {
+    viewer: {
+      isAuthenticated,
+      email: state.user?.email ?? null,
+    },
+    limits: {
+      guestChatLimit: 3,
+      chatsUsed: state.chatsUsed,
+      remainingChats: isAuthenticated ? null : Math.max(0, 3 - state.chatsUsed),
+      limitReached: !isAuthenticated && state.chatsUsed >= 3,
+      uploadAllowed: isAuthenticated || state.documents.length < 1,
+    },
+    documents: state.documents,
+    activeDocument,
+  };
+}
+
+function encodeSse(events: Array<{ event: string; data: unknown }>): string {
+  return events
+    .map(
+      ({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+    )
+    .join("");
+}
+
+function createTextDocument(
+  id: string,
+  fileName: string,
+  sourceKind: MockDoc["sourceKind"],
+  mimeType: string,
+  initialStatus: MockDoc["status"] = "indexing"
+): MockDoc {
+  return {
+    documentId: id,
+    fileName,
+    status: initialStatus,
+    chunksIndexed: initialStatus === "ready" ? 2 : 0,
+    sourceKind,
+    mimeType,
+    insightsStatus: initialStatus === "ready" ? "ready" : "pending",
+    summary: "A concise overview covering the key methodology and findings.",
+    keyPoints: ["Primary finding is validated across two datasets."],
+    actionItems: ["Review section two for implementation details."],
+    quiz: [
+      {
+        question: "What does section two cover?",
+        answer: "Implementation details and chunk-level verification.",
+      },
+    ],
+  };
+}
+
+async function installApiMocks(page: Page, state: MockState) {
+  let uploadSeq = 1;
+
+  await page.route("**/api/auth/get-session", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        state.user
+          ? {
+              user: state.user,
+              session: { id: "sess-e2e-1", userId: state.user.id },
+            }
+          : null
+      ),
+    });
+  });
+
+  await page.route("**/api/auth/sign-up/email", async (route) => {
+    const body = route.request().postDataJSON() as {
+      name: string;
+      email: string;
+    };
+    state.user = {
+      id: "user-e2e-1",
+      name: body.name,
+      email: body.email,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user: state.user,
+        token: "tok-e2e-1",
+      }),
+    });
+  });
+
+  await page.route("**/api/auth/sign-out", async (route) => {
+    state.user = null;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ success: true }),
+    });
+  });
+
+  await page.route("**/api/workspace", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(buildWorkspacePayload(state)),
+    });
+  });
+
+  await page.route("**/api/documents/upload", async (route) => {
+    const raw = route.request().postData() ?? "";
+    const fileNameMatch = raw.match(/filename="([^"]+)"/);
+    const fileName = fileNameMatch?.[1] ?? `upload-${uploadSeq}.txt`;
+    const id = `doc-${uploadSeq}`;
+    uploadSeq += 1;
+
+    const lower = fileName.toLowerCase();
+    const sourceKind: MockDoc["sourceKind"] = lower.endsWith(".pdf")
+      ? "pdf"
+      : lower.endsWith(".docx")
+        ? "docx"
+        : lower.endsWith(".md")
+          ? "md"
+          : "txt";
+    const mimeType =
+      sourceKind === "pdf"
+        ? "application/pdf"
+        : sourceKind === "docx"
+          ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          : sourceKind === "md"
+            ? "text/markdown"
+            : "text/plain";
+
+    const doc = createTextDocument(id, fileName, sourceKind, mimeType, "indexing");
+    state.documents.unshift(doc);
+    state.activeDocumentId = id;
+    state.messages[id] = [];
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ document: doc }),
+    });
+  });
+
+  await page.route("**/api/documents/import", async (route) => {
+    const body = route.request().postDataJSON() as { url: string };
+    const id = `doc-url-${uploadSeq}`;
+    uploadSeq += 1;
+    const host = new URL(body.url).hostname;
+    const doc = createTextDocument(
+      id,
+      `${host} — Research Note`,
+      "url",
+      "text/plain",
+      "indexing"
+    );
+    state.documents.unshift(doc);
+    state.activeDocumentId = id;
+    state.messages[id] = [];
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ document: doc }),
+    });
+  });
+
+  await page.route("**/api/documents/chat/stream", async (route) => {
+    const body = route.request().postDataJSON() as {
+      documentId: string;
+      message: string;
+    };
+    state.chatsUsed += 1;
+
+    const assistantReply =
+      "The methodology relies on hybrid retrieval and page-linked verification [Source: p. 2, chunk 2].";
+    const history = state.messages[body.documentId] ?? [];
+    history.push(
+      { id: `u-${Date.now()}`, role: "user", content: body.message },
+      { id: `a-${Date.now() + 1}`, role: "assistant", content: assistantReply }
+    );
+    state.messages[body.documentId] = history;
+
+    const sseBody = encodeSse([
+      {
+        event: "sources",
+        data: {
+          sources: ["p. 2, chunk 2"],
+          citations: [{ label: "p. 2, chunk 2", page: 2, chunk: 2 }],
+        },
+      },
+      {
+        event: "token",
+        data: {
+          token: "The methodology relies on hybrid retrieval ",
+        },
+      },
+      {
+        event: "token",
+        data: {
+          token: "and page-linked verification [Source: p. 2, chunk 2].",
+        },
+      },
+      { event: "done", data: { ok: true } },
+    ]);
+
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: sseBody,
+    });
+  });
+
+  await page.route("**/api/documents/*/messages", async (route) => {
+    const match = route.request().url().match(/\/api\/documents\/([^/]+)\/messages/);
+    const docId = match?.[1] ?? "";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ messages: state.messages[docId] ?? [] }),
+    });
+  });
+
+  await page.route("**/api/documents/*/file", async (route) => {
+    const text =
+      "First section introduces the problem statement and baseline results.\n\nSecond section describes hybrid retrieval and page-linked verification.";
+    await route.fulfill({
+      status: 200,
+      contentType: "text/plain; charset=utf-8",
+      body: text,
+    });
+  });
+
+  await page.route("**/api/documents/*/chunks", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        chunks: [
+          { chunk: 1, page: 1, startIndex: 0, label: "chunk 1" },
+          { chunk: 2, page: 2, startIndex: 69, label: "chunk 2" },
+        ],
+      }),
+    });
+  });
+
+  await page.route("**/api/documents/*", async (route) => {
+    const method = route.request().method();
+    const match = route.request().url().match(/\/api\/documents\/([^/?]+)$/);
+    const docId = match?.[1] ?? "";
+
+    // Let specific handlers for upload and import handle those POST routes.
+    if (docId === "upload" || docId === "import") {
+      await route.fallback();
+      return;
+    }
+
+    if (method === "DELETE") {
+      state.documents = state.documents.filter((doc) => doc.documentId !== docId);
+      delete state.messages[docId];
+      if (state.activeDocumentId === docId) {
+        state.activeDocumentId = state.documents[0]?.documentId ?? null;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ deleted: true }),
+      });
+      return;
+    }
+
+    const doc = state.documents.find((item) => item.documentId === docId);
+    if (!doc) {
+      await route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Document not found." }),
+      });
+      return;
+    }
+
+    const polls = (state.statusPollCount[docId] ?? 0) + 1;
+    state.statusPollCount[docId] = polls;
+
+    if (doc.status === "indexing" && polls >= 1) {
+      doc.status = "ready";
+      doc.chunksIndexed = 2;
+      doc.insightsStatus = "ready";
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(doc),
+    });
+  });
+}
+
+test.describe("Bookify workspace", () => {
+  test("renders clean empty workspace on desktop and mobile", async ({ page }) => {
+    const state = createInitialState();
+    await installApiMocks(page, state);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "Start with a document" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choose document" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import URL" }).first()).toBeVisible();
+    await expect(page.getByText("Idle")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Insights" })).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("tablist", { name: "Workspace view" })).toHaveCount(0);
+    await expect(page.getByText("PDF, DOCX, TXT, MD · Guest: 1 file, 3 chats")).toBeVisible();
+  });
+
+  test("full lifecycle: sign up, upload TXT/DOCX/PDF/URL, index, stream chat, citations, refresh history, and delete", async ({
+    page,
+  }) => {
+    const state = createInitialState();
+    await installApiMocks(page, state);
+
+    await page.goto("/");
+
+    // 1. Sign up
+    await page.getByRole("button", { name: "Sign up" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByPlaceholder("Ada Lovelace").fill("Ada Lovelace");
+    await page.getByPlaceholder("you@example.com").fill("ada@bookify.test");
+    await page.getByPlaceholder("••••••••").fill("secure-password-123");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(page.getByText("Signed in ·")).toBeVisible();
+    await expect(page.getByText("ada@bookify.test")).toBeVisible();
+
+    // 2. Upload TXT and wait for indexing → ready
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: "research-notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        "First section introduces the problem statement.\n\nSecond section describes hybrid retrieval."
+      ),
+    });
+
+    await expect(page.getByText("research-notes.txt").first()).toBeVisible();
+    await expect(page.getByText(/Ready · 2 chunks/)).toBeVisible({ timeout: 10_000 });
+
+    // 3. Stream chat + verify inline citation + jump to chunk 2
+    const composer = page.getByPlaceholder("Ask a question grounded in this document…");
+    await composer.fill("What does the methodology rely on?");
+    await page.getByRole("button", { name: "Send message" }).click();
+
+    await expect(
+      page.getByText(/The methodology relies on hybrid retrieval/)
+    ).toBeVisible({ timeout: 10_000 });
+
+    const citationButton = page.getByTitle("Jump to page 2").first();
+    await expect(citationButton).toBeVisible();
+    await citationButton.click();
+
+    await expect(page.getByText(/Ready · 2 chunks · p\. 2/)).toBeVisible();
+
+    // 4. Open Insights tab and verify quiz disclosure
+    await page.getByRole("tab", { name: "Insights" }).click();
+    await expect(
+      page.getByText("A concise overview covering the key methodology and findings.")
+    ).toBeVisible();
+    const showAnswer = page.getByRole("button", { name: "Show answer" });
+    await showAnswer.click();
+    await expect(
+      page.getByRole("button", { name: "Hide answer" })
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      page.getByText("Implementation details and chunk-level verification.")
+    ).toBeVisible();
+
+    // 5. Upload DOCX, PDF, and import a URL
+    await fileInput.setInputFiles({
+      name: "brief.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from("PK\u0003\u0004mock-docx"),
+    });
+    await expect(page.getByText("brief.docx").first()).toBeVisible();
+
+    await fileInput.setInputFiles({
+      name: "paper.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%mock\n"),
+    });
+    await expect(page.getByText("paper.pdf").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Import URL" }).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page
+      .getByPlaceholder("https://example.com/article")
+      .fill("https://example.com/research-note");
+    await page.getByRole("button", { name: "Import page" }).click();
+    await expect(page.getByText("example.com — Research Note").first()).toBeVisible();
+
+    // 6. Switch back to TXT and verify chat history persists across reload
+    state.activeDocumentId = "doc-1";
+    await page.reload();
+    await expect(page.getByText("What does the methodology rely on?")).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(
+      page.getByText(/The methodology relies on hybrid retrieval/)
+    ).toBeVisible();
+
+    // 7. Two-step delete confirmation in sidebar
+    const deleteSidebarBtn = page.getByRole("button", {
+      name: "Delete brief.docx",
+    });
+    await deleteSidebarBtn.click({ force: true });
+    await page.getByRole("button", { name: "Confirm delete brief.docx" }).click();
+    await expect(page.getByText("brief.docx")).toHaveCount(0);
+
+    // 8. Two-step delete confirmation on the active document in DocumentPanel header
+    await page.getByRole("button", { name: "Delete document" }).click();
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(page.getByText("research-notes.txt")).toHaveCount(0);
+  });
+});

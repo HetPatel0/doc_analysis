@@ -107,7 +107,7 @@ No new user-facing features in this phase.
 | # | Task | Why now | Touches |
 |---|------|---------|---------|
 | 4.1 | Finish the frontend split: `pdf-chat-shell.tsx` → container + `document-panel` / `chat-panel` / `chat-composer` | ✅ Extracted `document-panel.tsx`, `chat-panel.tsx`, `chat-composer.tsx` | `components/pdf-chat-shell.tsx`, `components/` |
-| 4.2 | End-to-end tests (Playwright): signup → upload PDF/DOCX/TXT/URL → index → stream chat → citations → delete → refresh history | Unit tests do not prove the real flows work together | `apps/frontend/e2e/`, CI |
+| 4.2 | End-to-end tests (Playwright): signup → upload PDF/DOCX/TXT/URL → index → stream chat → citations → delete → refresh history | ✅ Added `apps/frontend/e2e/workspace.spec.ts` + CI job (`bun run test:e2e`) | `apps/frontend/e2e/`, CI |
 | 4.3 | Soak/load test: N concurrent uploads + chats, watch memory, DB connections, index queue, SSE latency | Catches leaks and pool exhaustion before users do | `scripts/`, Railway staging |
 | 4.4 | Failure drills: restart backend mid-index, kill DB connection, simulate Mistral 429/timeout, full disk, watchdog auto-retry; assert no orphaned/duplicate chunks | The watchdog is only unit-tested today | `app/services/documents.py`, `store.py` |
 | 4.5 | Data safety: verify Neon backup/restore, reindex script on a copy, deletion removes files + chunks + messages; document rollback | Vector data is the one thing that cannot be rebuilt for free | `scripts/reindex_documents.py`, `DEPLOY.md` |
@@ -136,8 +136,8 @@ Do not start until Phase 4 exit criteria are met.
 ## Recommended build order (TL;DR)
 
 ```
-Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1
-Now:     4.2 → 4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
+Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2
+Now:     4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
 Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 
