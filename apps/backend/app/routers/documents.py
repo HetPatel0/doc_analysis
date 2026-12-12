@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Query,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import FileResponse
 
 from app.schemas import DocumentStatusResponse, UrlImportRequest
