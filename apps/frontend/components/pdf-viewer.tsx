@@ -193,6 +193,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
                 <Document
                   key={`${fileUrl}-${reloadKey}`}
                   file={fileUrl}
+                  suspense={false}
                   onLoadSuccess={handleLoadSuccess}
                   onLoadError={(error) => {
                     setRenderedToken(null);
@@ -205,6 +206,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
                   <Page
                     pageNumber={page}
                     width={pageWidth}
+                    suspense={false}
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
                     onRenderSuccess={() => setRenderedToken(renderToken)}

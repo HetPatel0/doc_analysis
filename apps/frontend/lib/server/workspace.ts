@@ -432,8 +432,9 @@ export async function getDocumentFileForActor(
   documentId: string,
   range?: string | null,
   ifRange?: string | null,
+  view?: string | null,
   client: BackendClient = backendClient
 ): Promise<DocumentFile> {
   await assertDocumentOwnership(actor, documentId);
-  return client.fetchDocumentFile(documentId, range, ifRange);
+  return client.fetchDocumentFile(documentId, range, ifRange, view);
 }

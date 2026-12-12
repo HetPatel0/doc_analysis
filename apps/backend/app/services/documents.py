@@ -164,6 +164,32 @@ def get_document_file(
     return upload_path, media_type, status.file_name
 
 
+def get_document_text(
+    document_id: str, *, store: Store | None = None
+) -> tuple[str, str]:
+    """Return normalized UTF-8 preview text for DOCX, TXT, MD, and URL docs."""
+    status = read_document_status(document_id, store=store)
+    upload_path = find_uploaded_file(document_id)
+    if upload_path is None:
+        raise NotFoundError("Document file not found.")
+
+    kind = loaders.normalize_source_kind(status.source_kind)
+    if loaders.loader_kind(kind) == loaders.PDF:
+        raise ValidationError(
+            "Text preview is only available for DOCX, text, Markdown, and URL documents."
+        )
+
+    try:
+        docs, _ = loaders.load_document(upload_path, kind)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    text = "\n\n".join(doc.page_content for doc in docs if doc.page_content)
+    if not text.strip():
+        raise ValidationError("The document did not contain readable text.")
+    return text, status.file_name
+
+
 def get_document_chunks(
     document_id: str, *, store: Store | None = None
 ) -> list[dict]:

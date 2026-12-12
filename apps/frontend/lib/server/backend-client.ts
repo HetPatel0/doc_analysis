@@ -73,7 +73,8 @@ export interface BackendClient {
   fetchDocumentFile(
     documentId: string,
     range?: string | null,
-    ifRange?: string | null
+    ifRange?: string | null,
+    view?: string | null
   ): Promise<BackendFileResponse>;
   openChatStream(
     documentId: string,
@@ -214,7 +215,8 @@ export function createBackendClient(
     async fetchDocumentFile(
       documentId: string,
       range?: string | null,
-      ifRange?: string | null
+      ifRange?: string | null,
+      view?: string | null
     ): Promise<BackendFileResponse> {
       const headers = new Headers();
       if (range) {
@@ -224,7 +226,8 @@ export function createBackendClient(
         headers.set("If-Range", ifRange);
       }
 
-      const response = await rawFetch(`/documents/${documentId}/file`, {
+      const query = view === "text" ? "?view=text" : "";
+      const response = await rawFetch(`/documents/${documentId}/file${query}`, {
         headers,
         cache: "no-store",
       });

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from app.schemas import DocumentStatusResponse, UrlImportRequest
@@ -26,7 +28,21 @@ def _schedule_indexing(
 @router.get(
     "/documents/{document_id}/file", dependencies=[Depends(require_backend_auth)]
 )
-def get_document_file(document_id: str) -> FileResponse:
+def get_document_file(
+    document_id: str,
+    view: Literal["raw", "text"] = Query(default="raw"),
+) -> Response:
+    if view == "text":
+        text, file_name = documents.get_document_text(document_id)
+        return Response(
+            content=text,
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": f'inline; filename="{file_name}"',
+                "Cache-Control": "private, max-age=3600",
+            },
+        )
+
     upload_path, media_type, file_name = documents.get_document_file(document_id)
     return FileResponse(
         upload_path,
