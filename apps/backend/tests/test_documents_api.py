@@ -157,14 +157,58 @@ def test_file_endpoint_serves_text_media_type(client, isolated_storage):
         source_kind="txt",
         mime_type="text/plain; charset=utf-8",
     )
-    (isolated_storage["uploads"] / "doc-text-notes.txt").write_text(
-        "hello world", encoding="utf-8"
+    (isolated_storage["uploads"] / "doc-text-notes.txt").write_bytes(
+        b"hello\r\nworld"
     )
 
     response = client.get("/documents/doc-text/file")
     assert response.status_code == 200
-    assert response.content == b"hello world"
     assert response.headers["content-type"].startswith("text/plain")
+
+    text_view = client.get("/documents/doc-text/file?view=text")
+    assert text_view.status_code == 200
+    assert text_view.headers["content-type"].startswith("text/plain")
+    assert text_view.text == "hello\nworld"
+
+
+def test_file_endpoint_text_view_extracts_docx(client, isolated_storage):
+    from docx import Document as DocxDocument
+
+    docx_doc = DocxDocument()
+    docx_doc.add_paragraph("Executive summary")
+    table = docx_doc.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Metric"
+    table.cell(0, 1).text = "42"
+    docx_path = isolated_storage["uploads"] / "doc-docx-brief.docx"
+    docx_doc.save(docx_path)
+
+    documents.write_document_status(
+        "doc-docx",
+        file_name="brief.docx",
+        status="ready",
+        source_kind="docx",
+        mime_type=(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+    )
+
+    raw = client.get("/documents/doc-docx/file")
+    assert raw.status_code == 200
+    assert raw.content.startswith(b"PK\x03\x04")
+
+    text_view = client.get("/documents/doc-docx/file?view=text")
+    assert text_view.status_code == 200
+    assert text_view.headers["content-type"].startswith("text/plain")
+    assert text_view.text == "Executive summary\n\nMetric | 42"
+
+
+def test_file_endpoint_text_view_rejects_pdf(client, isolated_storage):
+    documents.write_document_status("doc-pdf", file_name="a.pdf", status="ready")
+    (isolated_storage["uploads"] / "doc-pdf-a.pdf").write_bytes(b"%PDF-1.4 body")
+
+    response = client.get("/documents/doc-pdf/file?view=text")
+    assert response.status_code == 400
+    assert "Text preview is only available" in response.json()["detail"]
 
 
 def test_chunks_endpoint_returns_positions(client):

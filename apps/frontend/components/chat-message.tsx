@@ -56,7 +56,11 @@ function citationNodes(value: string): MarkdownNode[] {
 
     nodes.push({
       type: "link",
-      url: page ? `#doc-page-${page}` : `#doc-chunk-${chunk}`,
+      url: page
+        ? chunk
+          ? `#doc-page-${page}-chunk-${chunk}`
+          : `#doc-page-${page}`
+        : `#doc-chunk-${chunk}`,
       children: [{ type: "text", value: label }],
     });
     lastIndex = match.index + match[0].length;
@@ -146,10 +150,14 @@ export function ChatMessage({
     Boolean(onRetry);
 
   function CitationAnchor({ href, children }: ComponentProps<"a">) {
-    const pageMatch = href?.match(/^#doc-page-(\d+)$/);
+    const pageMatch = href?.match(/^#doc-page-(\d+)(?:-chunk-(\d+))?$/);
     const chunkMatch = href?.match(/^#doc-chunk-(\d+)$/);
     const page = pageMatch ? Number.parseInt(pageMatch[1], 10) : null;
-    const chunk = chunkMatch ? Number.parseInt(chunkMatch[1], 10) : null;
+    const chunk = pageMatch?.[2]
+      ? Number.parseInt(pageMatch[2], 10)
+      : chunkMatch
+        ? Number.parseInt(chunkMatch[1], 10)
+        : null;
 
     if ((page || chunk) && onCitationClick) {
       const citation: Citation = {

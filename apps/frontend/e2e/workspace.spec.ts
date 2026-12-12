@@ -27,6 +27,7 @@ type MockState = {
   messages: Record<string, MockMessage[]>;
   statusPollCount: Record<string, number>;
   chatsUsed: number;
+  textViewUrls: string[];
 };
 
 function createInitialState(): MockState {
@@ -37,6 +38,7 @@ function createInitialState(): MockState {
     messages: {},
     statusPollCount: {},
     chatsUsed: 0,
+    textViewUrls: [],
   };
 }
 
@@ -268,13 +270,24 @@ async function installApiMocks(page: Page, state: MockState) {
     });
   });
 
-  await page.route("**/api/documents/*/file", async (route) => {
-    const text =
-      "First section introduces the problem statement and baseline results.\n\nSecond section describes hybrid retrieval and page-linked verification.";
+  await page.route("**/api/documents/*/file*", async (route) => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.searchParams.get("view") === "text") {
+      state.textViewUrls.push(requestUrl.pathname + requestUrl.search);
+      const text =
+        "First section introduces the problem statement and baseline results.\n\nSecond section describes hybrid retrieval and page-linked verification.";
+      await route.fulfill({
+        status: 200,
+        contentType: "text/plain; charset=utf-8",
+        body: text,
+      });
+      return;
+    }
+
     await route.fulfill({
       status: 200,
-      contentType: "text/plain; charset=utf-8",
-      body: text,
+      contentType: "application/pdf",
+      body: Buffer.from("%PDF-1.4\n%mock\n"),
     });
   });
 
@@ -406,9 +419,9 @@ test.describe("Bookify workspace", () => {
     await expect(citationButton).toBeVisible();
     await citationButton.click();
 
-    await expect(page.getByText(/Ready · 2 chunks · p\. 2/)).toBeVisible();
+    await expect(page.getByText(/Ready · 2 chunks · chunk 2/)).toBeVisible();
 
-    // 4. Open Insights tab and verify quiz disclosure
+    // 4. Open Insights tab and verify quiz disclosure, then jump back via citation
     await page.getByRole("tab", { name: "Insights" }).click();
     await expect(
       page.getByText("A concise overview covering the key methodology and findings.")
@@ -421,6 +434,15 @@ test.describe("Bookify workspace", () => {
     await expect(
       page.getByText("Implementation details and chunk-level verification.")
     ).toBeVisible();
+
+    await citationButton.click();
+    await expect(page.getByRole("tab", { name: "TXT" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(state.textViewUrls.some((url) => url.includes("?view=text"))).toBe(
+      true
+    );
 
     // 5. Upload DOCX, PDF, and import a URL
     await fileInput.setInputFiles({

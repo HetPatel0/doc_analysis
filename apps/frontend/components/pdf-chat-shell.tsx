@@ -16,6 +16,7 @@ import { SUPPORTED_UPLOAD_ACCEPT } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import {
   GUEST_CHAT_LIMIT,
+  isPdfDocument,
   type Citation,
 } from "@/lib/workspace-types";
 
@@ -49,6 +50,7 @@ export default function PdfChatShell() {
     page: number;
     chunk: number | null;
   }>({ documentId: null, page: 1, chunk: null });
+  const [panelTab, setPanelTab] = useState<"document" | "insights">("document");
   const [mobileTab, setMobileTab] = useState<"chat" | "document">("chat");
 
   // Warm the PDF chunk during idle startup so opening the first document never
@@ -147,6 +149,7 @@ export default function PdfChatShell() {
       page: citation.page ?? 1,
       chunk: citation.chunk ?? null,
     });
+    setPanelTab("document");
     setMobileTab("document");
   }
 
@@ -204,6 +207,7 @@ export default function PdfChatShell() {
 
     try {
       await workspace.selectDocument(documentId);
+      setPanelTab("document");
       setMobileTab("document");
     } catch (error) {
       chat.appendAssistant(
@@ -370,9 +374,12 @@ export default function PdfChatShell() {
                 )}
               >
                 <span>{tab === "chat" ? "Chat" : "Document"}</span>
-                {tab === "document" ? (
+                {tab === "document" &&
+                (isPdfDocument(document) || viewerChunk) ? (
                   <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                    p. {viewerPage}
+                    {isPdfDocument(document)
+                      ? `p. ${viewerPage}`
+                      : `chunk ${viewerChunk}`}
                   </span>
                 ) : null}
               </button>
@@ -391,6 +398,7 @@ export default function PdfChatShell() {
             <ChatPanel
               document={document}
               viewerPage={viewerPage}
+              viewerChunk={viewerChunk}
               messages={chat.messages}
               isChatEmpty={isChatEmpty}
               showStarters={showStarters}
@@ -433,6 +441,8 @@ export default function PdfChatShell() {
                 page={viewerPage}
                 onPageChange={setViewerPage}
                 chunk={viewerChunk}
+                activeTab={panelTab}
+                onTabChange={setPanelTab}
                 isDeleting={Boolean(
                   document && deletingDocumentId === document.documentId
                 )}

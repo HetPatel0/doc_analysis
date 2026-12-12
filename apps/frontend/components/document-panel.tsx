@@ -70,6 +70,8 @@ type DocumentPanelProps = {
   onPageChange: (page: number) => void;
   /** 1-based text chunk, used by the plain-text viewer for citations. */
   chunk: number | null;
+  activeTab?: "document" | "insights";
+  onTabChange?: (tab: "document" | "insights") => void;
   isDeleting?: boolean;
   onDelete?: () => void;
   isRetrying?: boolean;
@@ -82,13 +84,25 @@ export function DocumentPanel({
   page,
   onPageChange,
   chunk,
+  activeTab,
+  onTabChange,
   isDeleting = false,
   onDelete,
   isRetrying = false,
   onRetry,
 }: DocumentPanelProps) {
-  const [tab, setTab] = useState<"document" | "insights">("document");
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [internalTab, setInternalTab] = useState<"document" | "insights">(
+    "document"
+  );
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
+    null
+  );
+  const tab = activeTab ?? internalTab;
+
+  function selectTab(next: "document" | "insights") {
+    setInternalTab(next);
+    onTabChange?.(next);
+  }
 
   if (!document) {
     // While the workspace snapshot is still in flight, show a paper-shaped
@@ -119,6 +133,7 @@ export function DocumentPanel({
   const kind = sourceKindOf(document);
   const viewerLabel = SOURCE_KIND_LABEL[kind];
   const isPdf = isPdfDocument(document);
+  const confirmingDelete = confirmingDeleteId === document.documentId;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
@@ -127,7 +142,7 @@ export function DocumentPanel({
           <button
             type="button"
             role="tab"
-            onClick={() => setTab("document")}
+            onClick={() => selectTab("document")}
             aria-selected={tab === "document"}
             className={cn(
               "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
@@ -142,7 +157,7 @@ export function DocumentPanel({
           <button
             type="button"
             role="tab"
-            onClick={() => setTab("insights")}
+            onClick={() => selectTab("insights")}
             aria-selected={tab === "insights"}
             className={cn(
               "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
@@ -168,7 +183,7 @@ export function DocumentPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    setConfirmingDelete(false);
+                    setConfirmingDeleteId(null);
                     onDelete();
                   }}
                   disabled={isDeleting}
@@ -178,7 +193,7 @@ export function DocumentPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmingDelete(false)}
+                  onClick={() => setConfirmingDeleteId(null)}
                   disabled={isDeleting}
                   className="inline-flex h-7 items-center border border-border px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
@@ -188,7 +203,7 @@ export function DocumentPanel({
             ) : (
               <button
                 type="button"
-                onClick={() => setConfirmingDelete(true)}
+                onClick={() => setConfirmingDeleteId(document.documentId)}
                 disabled={isDeleting}
                 aria-label="Delete document"
                 className="flex size-7 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"

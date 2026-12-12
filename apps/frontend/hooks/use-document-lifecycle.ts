@@ -162,7 +162,8 @@ export function useDocumentLifecycle({
 
         if (result.status === "failed") {
           throw new Error(
-            "Document indexing failed. Please try another document."
+            result.error ||
+              "Document indexing failed. Please try another document."
           );
         }
       }

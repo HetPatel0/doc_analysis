@@ -23,7 +23,8 @@ export const GET = withWorkspaceRoute<{ documentId: string }>(
       actor,
       params.documentId,
       request.headers.get("range"),
-      request.headers.get("if-range")
+      request.headers.get("if-range"),
+      new URL(request.url).searchParams.get("view")
     );
 
     const headers = new Headers();

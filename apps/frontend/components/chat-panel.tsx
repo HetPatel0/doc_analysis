@@ -8,7 +8,11 @@ import { ChatMessage, type Message } from "@/components/chat-message";
 import { PdfDropzone } from "@/components/pdf-dropzone";
 import { ScrollArea } from "@/components/scroll-area";
 import { cn } from "@/lib/utils";
-import type { Citation, DocumentSummary } from "@/lib/workspace-types";
+import {
+  isPdfDocument,
+  type Citation,
+  type DocumentSummary,
+} from "@/lib/workspace-types";
 
 const STATUS_TEXT: Record<DocumentSummary["status"], string> = {
   queued: "Queued",
@@ -22,6 +26,7 @@ const SUPPORTED_FORMAT_BADGES = ["PDF", "DOCX", "TXT", "MD", "URL"];
 type ChatPanelProps = {
   document: DocumentSummary | null;
   viewerPage: number;
+  viewerChunk: number | null;
   messages: Message[];
   isChatEmpty: boolean;
   showStarters: boolean;
@@ -55,6 +60,7 @@ type ChatPanelProps = {
 export function ChatPanel({
   document,
   viewerPage,
+  viewerChunk,
   messages,
   isChatEmpty,
   showStarters,
@@ -81,6 +87,13 @@ export function ChatPanel({
   onCitationClick,
 }: ChatPanelProps) {
   const documentReady = document?.status === "ready";
+  const locationLabel = document
+    ? isPdfDocument(document)
+      ? ` · p. ${viewerPage}`
+      : viewerChunk
+        ? ` · chunk ${viewerChunk}`
+        : ""
+    : "";
 
   return (
     <PdfDropzone
@@ -128,7 +141,7 @@ export function ChatPanel({
                   document.chunksIndexed
                     ? ` · ${document.chunksIndexed} chunks`
                     : ""
-                } · p. ${viewerPage}`
+                }${locationLabel}`
             : "Idle"}
         </span>
       </div>

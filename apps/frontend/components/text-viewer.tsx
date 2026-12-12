@@ -93,7 +93,9 @@ export function TextViewer({ documentId, chunk }: TextViewerProps) {
     async function load() {
       try {
         const [fileResponse, chunksResponse] = await Promise.all([
-          fetch(`/api/documents/${documentId}/file`, { cache: "no-store" }),
+          fetch(`/api/documents/${documentId}/file?view=text`, {
+            cache: "no-store",
+          }),
           fetch(`/api/documents/${documentId}/chunks`, { cache: "no-store" }),
         ]);
 

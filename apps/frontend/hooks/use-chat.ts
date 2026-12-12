@@ -84,6 +84,7 @@ export function useChat({
   }, []);
 
   useEffect(() => {
+    abortRef.current?.abort();
     const documentId = document?.documentId;
 
     if (!documentId) {
@@ -251,11 +252,17 @@ export function useChat({
         onAfterSend?.();
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
-          setMessages((current) =>
-            current.map((item) =>
-              item.id === assistantId ? { ...item, streaming: false } : item
-            )
-          );
+          if (documentRef.current?.documentId === activeDocument.documentId) {
+            setMessages((current) =>
+              current.map((item) =>
+                item.id === assistantId ? { ...item, streaming: false } : item
+              )
+            );
+          }
+          return;
+        }
+
+        if (documentRef.current?.documentId !== activeDocument.documentId) {
           return;
         }
 
