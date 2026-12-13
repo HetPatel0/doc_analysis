@@ -4,6 +4,10 @@ import {
   NotFoundError,
   UpstreamError,
 } from "@/lib/server/errors";
+import {
+  getCurrentRequestId,
+  REQUEST_ID_HEADER,
+} from "@/lib/server/request-context";
 
 const DEFAULT_BACKEND_API_URL =
   process.env.BACKEND_API_URL ??
@@ -115,6 +119,10 @@ export function createBackendClient(
     const headers = new Headers(init.headers ?? {});
     if (secret && !headers.has("X-Bookify-Secret")) {
       headers.set("X-Bookify-Secret", secret);
+    }
+    const requestId = headers.get(REQUEST_ID_HEADER) ?? getCurrentRequestId();
+    if (requestId && !headers.has(REQUEST_ID_HEADER)) {
+      headers.set(REQUEST_ID_HEADER, requestId);
     }
 
     try {

@@ -111,7 +111,7 @@ No new user-facing features in this phase.
 | 4.3 | Soak/load test: N concurrent uploads + chats, watch memory, DB connections, index queue, SSE latency | Catches leaks and pool exhaustion before users do | `scripts/`, Railway staging |
 | 4.4 | Failure drills: restart backend mid-index, kill DB connection, simulate Mistral 429/timeout, full disk, watchdog auto-retry; assert no orphaned/duplicate chunks | The watchdog is only unit-tested today | `app/services/documents.py`, `store.py` |
 | 4.5 | Data safety: verify Neon backup/restore, reindex script on a copy, deletion removes files + chunks + messages; document rollback | Vector data is the one thing that cannot be rebuilt for free | `scripts/reindex_documents.py`, `DEPLOY.md` |
-| 4.6 | Observability: request ID from frontend → backend, structured logs, Sentry breadcrumbs, alert on stalled/failed documents and 5xx rate | Today failures are silent until a user reports them | `app/observability.py`, `lib/server/workspace.ts`, Sentry |
+| 4.6 | Observability: request ID from frontend → backend, structured logs, Sentry breadcrumbs, alert on stalled/failed documents and 5xx rate | ✅ End-to-end `X-Request-ID`, JSON structured logs, Sentry breadcrumbs & tags, watchdog alerts, `DEPLOY.md` alert rules | `app/observability.py`, `main.py`, `lib/server/request-context.ts`, `lib/server/route.ts`, `lib/server/backend-client.ts`, `DEPLOY.md` |
 | 4.7 | Staging deployment: deploy a staging FE+BE, run the 4.2 smoke suite against it, confirm the full env matrix and secret rotation | "Deployable" is documented, not proven | `DEPLOY.md`, Vercel + Railway |
 | 4.8 | Repo hygiene: delete `chroma_db/` + `.venv.broken-*`, update pinned deps, run migrations on a DB copy, document rollback | Removes post-Phase-3 confusion and upgrade risk | repo root, `requirements.txt`, `drizzle/` |
 | 4.9 | Security pass: secret rotation path, CORS review, burst-test rate limits, upload fuzzing, URL-import SSRF review | Cheap now, expensive after a real incident | `app/security.py`, `url_import.py`, `rate-limit.ts` |
@@ -136,8 +136,8 @@ Do not start until Phase 4 exit criteria are met.
 ## Recommended build order (TL;DR)
 
 ```
-Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2
-Now:     4.6 → 4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
+Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2 → 4.6
+Now:     4.4 → 4.3 → 4.5 → 4.7 → 4.8 → 4.9
 Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 

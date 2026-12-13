@@ -15,7 +15,12 @@ from uuid import uuid4
 
 from app import dependencies as deps
 from app.config import settings
-from app.observability import capture_exception
+from app.observability import (
+    add_breadcrumb,
+    capture_exception,
+    capture_message,
+    set_document_context,
+)
 from app.schemas import DocumentStatusResponse
 from app.services import chunking, formatting, insights, loaders, ocr, url_import
 from app.services.errors import (
@@ -236,6 +241,21 @@ def enqueue_upload(
         mime_type=mime_type,
         store=store,
     )
+    add_breadcrumb(
+        "document",
+        "Upload queued for indexing",
+        data={"document_id": document_id, "source_kind": kind},
+    )
+    logger.info(
+        "queued upload %s (%s)",
+        document_id,
+        kind,
+        extra={
+            "event": "document_queued",
+            "document_id": document_id,
+            "source_kind": kind,
+        },
+    )
     return QueuedDocument(
         document_id=document_id,
         file_name=safe_name,
@@ -264,6 +284,20 @@ def enqueue_url_import(
         source_kind=loaders.URL,
         mime_type=mime_type,
         store=store,
+    )
+    add_breadcrumb(
+        "document",
+        "URL import queued for indexing",
+        data={"document_id": document_id, "source_kind": loaders.URL},
+    )
+    logger.info(
+        "queued URL import %s",
+        document_id,
+        extra={
+            "event": "document_queued",
+            "document_id": document_id,
+            "source_kind": loaders.URL,
+        },
     )
     return QueuedDocument(
         document_id=document_id,
@@ -395,6 +429,12 @@ def _index_document(
     kind = loaders.normalize_source_kind(source_kind)
     mime = mime_type or loaders.mime_type_for(kind)
     started = time.perf_counter()
+    set_document_context(document_id, file_name=file_name, source_kind=kind)
+    add_breadcrumb(
+        "indexing",
+        "Indexing started",
+        data={"document_id": document_id, "source_kind": kind},
+    )
     write_document_status(
         document_id,
         file_name=file_name,
@@ -422,6 +462,11 @@ def _index_document(
             and ocr.needs_ocr(docs, page_count)
         ):
             step = time.perf_counter()
+            add_breadcrumb(
+                "ocr",
+                "OCR triggered",
+                data={"document_id": document_id, "page_count": page_count},
+            )
             result = ocr.ocr_pdf(upload_path, file_name)
             ocr_seconds = time.perf_counter() - step
             if result.chars > sum(len(doc.page_content.strip()) for doc in docs):
@@ -505,7 +550,14 @@ def _index_document(
             insights_status="unavailable",
             store=active_store,
         )
-        logger.info(
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        add_breadcrumb(
+            "indexing",
+            "Indexing failed",
+            level="error",
+            data={"document_id": document_id, "error": str(exc)},
+        )
+        logger.error(
             "index %s failed in %.2fs after load=%.2fs ocr=%.2fs chunk=%.2fs "
             "embed=%.2fs store=%.2fs: %s",
             document_id,
@@ -516,6 +568,12 @@ def _index_document(
             embed_seconds,
             store_seconds,
             exc,
+            extra={
+                "event": "document_failed",
+                "document_id": document_id,
+                "source_kind": kind,
+                "duration_ms": duration_ms,
+            },
         )
         return
 
@@ -553,6 +611,16 @@ def _index_document(
     except Exception as exc:
         capture_exception(exc)
 
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    add_breadcrumb(
+        "indexing",
+        "Indexing ready",
+        data={
+            "document_id": document_id,
+            "chunks": len(chunks),
+            "ocr_provider": ocr_provider or "no",
+        },
+    )
     logger.info(
         "index %s ready in %.2fs (load=%.2fs ocr=%.2fs chunk=%.2fs embed=%.2fs "
         "store=%.2fs insights=%.2fs, chunks=%d, ocr=%s)",
@@ -566,6 +634,14 @@ def _index_document(
         insights_seconds,
         len(chunks),
         ocr_provider or "no",
+        extra={
+            "event": "document_ready",
+            "document_id": document_id,
+            "source_kind": kind,
+            "duration_ms": duration_ms,
+            "chunks": len(chunks),
+            "ocr_provider": ocr_provider or "no",
+        },
     )
 
 
@@ -609,6 +685,29 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
                     "stalled document %s exceeded max attempts (%d); marking failed",
                     doc_id,
                     settings.index_max_attempts,
+                    extra={
+                        "event": "document_max_attempts_exceeded",
+                        "document_id": doc_id,
+                        "attempt": attempts,
+                        "max_attempts": settings.index_max_attempts,
+                    },
+                )
+                add_breadcrumb(
+                    "watchdog",
+                    "Stalled document exceeded max retry attempts",
+                    level="warning",
+                    data={
+                        "document_id": doc_id,
+                        "attempts": attempts,
+                        "max_attempts": settings.index_max_attempts,
+                    },
+                )
+                capture_message(
+                    f"Document {doc_id} stalled and exceeded max retry attempts "
+                    f"({settings.index_max_attempts})",
+                    level="error",
+                    event="document_max_attempts_exceeded",
+                    document_id=doc_id,
                 )
                 write_document_status(
                     doc_id,
@@ -631,6 +730,23 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
                 logger.warning(
                     "stalled document %s file not found on disk; marking failed",
                     doc_id,
+                    extra={
+                        "event": "document_stalled_file_missing",
+                        "document_id": doc_id,
+                        "attempt": attempts,
+                    },
+                )
+                add_breadcrumb(
+                    "watchdog",
+                    "Stalled document file missing on disk",
+                    level="warning",
+                    data={"document_id": doc_id, "attempts": attempts},
+                )
+                capture_message(
+                    f"Stalled document {doc_id} file missing on disk",
+                    level="warning",
+                    event="document_stalled_file_missing",
+                    document_id=doc_id,
                 )
                 write_document_status(
                     doc_id,
@@ -651,6 +767,21 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
                 doc_id,
                 attempts,
                 settings.index_max_attempts,
+                extra={
+                    "event": "document_stalled",
+                    "document_id": doc_id,
+                    "attempt": attempts,
+                    "max_attempts": settings.index_max_attempts,
+                },
+            )
+            add_breadcrumb(
+                "watchdog",
+                "Stalled document auto-retried",
+                data={
+                    "document_id": doc_id,
+                    "attempt": attempts,
+                    "max_attempts": settings.index_max_attempts,
+                },
             )
             write_document_status(
                 doc_id,

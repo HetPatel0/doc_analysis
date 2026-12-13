@@ -116,6 +116,8 @@ class Settings:
     sentry_traces_sample_rate: float = float(
         os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1")
     )
+    log_level: str = os.getenv("BOOKIFY_LOG_LEVEL", "INFO").upper()
+    log_format: str = os.getenv("BOOKIFY_LOG_FORMAT", "json").lower()
 
     @property
     def max_upload_bytes(self) -> int:

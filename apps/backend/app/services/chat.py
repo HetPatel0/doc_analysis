@@ -7,7 +7,7 @@ from typing import Any
 
 from app import dependencies as deps
 from app.config import settings
-from app.observability import capture_exception
+from app.observability import add_breadcrumb, capture_exception, set_document_context
 from app.schemas import ChatRequest, ChatResponse
 from app.services import documents, formatting, query_rewrite, retrieval
 from app.services.errors import UpstreamServiceError
@@ -23,11 +23,23 @@ def _translate_upstream_error(exc: Exception) -> UpstreamServiceError | None:
     text = str(exc).lower()
 
     if status == 402 or "payment required" in text or "billing_no_api_budget" in text:
+        add_breadcrumb(
+            "upstream",
+            "Mistral quota/billing error (402)",
+            level="error",
+            data={"status_code": 402},
+        )
         return UpstreamServiceError(
             "The Mistral API account has no credits or budget configured. "
             "Add credits in the Mistral console or use a funded API key."
         )
     if status == 429 or "rate limit" in text:
+        add_breadcrumb(
+            "upstream",
+            "Mistral rate limit error (429)",
+            level="warning",
+            data={"status_code": 429},
+        )
         return UpstreamServiceError(
             "Mistral is rate limiting this key. Try again shortly."
         )
@@ -55,6 +67,7 @@ def retrieve_with_query(
 ) -> tuple[list[Any], list[dict[str, Any]], str]:
     """Like :func:`retrieve`, but also returns the query that was searched."""
     active_store = store or get_store()
+    set_document_context(request.document_id)
     documents.ensure_document_exists(request.document_id, store=active_store)
 
     step = time.perf_counter()
@@ -86,6 +99,20 @@ def retrieve_with_query(
         embed_seconds,
         search_seconds,
         len(retrieved_docs),
+        extra={
+            "event": "chat_retrieval",
+            "document_id": request.document_id,
+            "chunks": len(docs),
+        },
+    )
+    add_breadcrumb(
+        "retrieval",
+        "Chat retrieval completed",
+        data={
+            "document_id": request.document_id,
+            "candidates": len(retrieved_docs),
+            "top_k": len(docs),
+        },
     )
     return docs, formatting.build_citations(docs), retrieval_query
 

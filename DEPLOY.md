@@ -52,6 +52,8 @@ back to `python3` (containers, Railway). It binds `0.0.0.0:$PORT` and honours
 | `BOOKIFY_INDEX_MAX_ATTEMPTS` | no | Max retry attempts before marking a stalled document failed; default 3 |
 | `BOOKIFY_INDEX_WATCHDOG_INTERVAL_SECONDS` | no | Watchdog sweep interval in seconds; default 60 |
 | `SENTRY_DSN` | no | Blank disables error reporting |
+| `BOOKIFY_LOG_LEVEL` | no | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`); default `INFO` |
+| `BOOKIFY_LOG_FORMAT` | no | `json` (default, structured) or `text` |
 
 ### State: Neon for vectors, volume for uploads
 
@@ -168,6 +170,71 @@ index on first connection. The database user must be allowed to
 9. Redeploy the backend and confirm the document still opens (uploads volume +
    Neon index).
 10. Run `scripts/reindex_documents.py` once for documents uploaded before 3.1.
+
+## Observability & Alerting
+
+### Request correlation (`X-Request-ID`)
+
+Every Next.js API route wrapped with `withWorkspaceRoute` resolves an incoming
+`X-Request-ID` header (bounded to `[A-Za-z0-9._:-]{1,128}`) or generates a
+UUIDv4, stores it in `AsyncLocalStorage`, forwards it on every `backendClient`
+request, and echoes it on the response. FastAPI middleware reads or generates
+`X-Request-ID`, stores it in `contextvars`, attaches it to every log record and
+Sentry scope, and echoes it on every response (including `ServiceError` and error
+responses).
+
+To trace a single user request across both services, search both Vercel and
+Railway logs for the `X-Request-ID` response header (or the `request_id` Sentry
+tag).
+
+### Structured logs
+
+Backend logs default to single-line JSON (`BOOKIFY_LOG_FORMAT=json`) with:
+
+- `timestamp`, `level`, `logger`, `message`, `request_id`
+- Optional fields: `event`, `document_id`, `status_code`, `duration_ms`,
+  `method`, `path`, `attempt`, `max_attempts`, `source_kind`, `ocr_provider`,
+  `chunks`
+
+Key backend `event` values:
+
+| Event | Level | Meaning |
+|---|---|---|
+| `http_request` | `INFO` / `WARNING` / `ERROR` (`DEBUG` for `/health`) | Completed HTTP request with `status_code` and `duration_ms` |
+| `http_request_error` | `ERROR` | Unhandled exception during request handling |
+| `document_queued` | `INFO` | Upload or URL import accepted for indexing |
+| `document_ready` | `INFO` | Indexing finished and document is searchable |
+| `document_failed` | `ERROR` | Indexing failed and document was marked `failed` |
+| `document_stalled` | `INFO` | Watchdog detected a stalled document and auto-retried it |
+| `document_max_attempts_exceeded` | `WARNING` (+ Sentry `error` event) | Stalled document hit `BOOKIFY_INDEX_MAX_ATTEMPTS` and was marked `failed` |
+| `document_stalled_file_missing` | `WARNING` (+ Sentry `warning` event) | Stalled document could not be retried because its file is missing |
+| `chat_retrieval` | `INFO` | Hybrid retrieval completed for a chat turn |
+
+Frontend 5xx and unexpected route errors log structured JSON (`event: "api_error"`)
+with `request_id`, `method`, `path`, `status_code`, `actor_type`, and `error`,
+and report to Sentry tagged with `request_id`, `route`, `method`, and
+`status_code`.
+
+### Recommended alert rules
+
+1. **Stalled document permanently failed (Sentry):**
+   - Condition: `event:document_max_attempts_exceeded` count `>= 1` in 5 minutes.
+   - Action: Notify immediately — indicates a crash loop, bad upload, or
+     sustained indexing outage.
+2. **Stalled document missing file (Sentry):**
+   - Condition: `event:document_stalled_file_missing` count `>= 1` in 15 minutes.
+   - Action: Check the Railway `/data` volume mount and replica count.
+3. **Failed indexing rate (Railway logs / Sentry):**
+   - Condition: `event="document_failed"` > 3 events in 15 minutes (or > 10% of
+     `document_queued`).
+   - Action: Inspect `ocr_provider`, `MISTRAL_API_KEY` quota (402/429 breadcrumbs),
+     and Neon connectivity.
+4. **5xx spike (Sentry / Vercel / Railway):**
+   - Condition: `status_code >= 500` > 5 events in 5 minutes on either frontend
+     (`event:api_error`) or backend (`event:http_request`).
+   - Action: Pivot on `request_id` between Vercel, Railway, and Sentry to
+     isolate whether the failure originated in Next.js, FastAPI, Neon, or
+     Mistral.
 
 ## CI and evals
 
