@@ -228,28 +228,58 @@ def enqueue_upload(
 
     document_id = str(uuid4())
     safe_name = loaders.sanitize_file_name(file_name, kind)
-    settings.ensure_storage_dirs()
-    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
     mime_type = loaders.mime_type_for(kind)
-
-    upload_path.write_bytes(file_bytes)
-    write_document_status(
-        document_id,
-        file_name=safe_name,
-        status="queued",
-        source_kind=kind,
+    return _persist_upload_and_queue(
+        document_id=document_id,
+        safe_name=safe_name,
+        kind=kind,
         mime_type=mime_type,
+        write_file=lambda path: path.write_bytes(file_bytes),
+        breadcrumb_message="Upload queued for indexing",
+        log_message="queued upload %s (%s)",
+        log_args=(document_id, kind),
         store=store,
     )
+
+
+def _persist_upload_and_queue(
+    *,
+    document_id: str,
+    safe_name: str,
+    kind: str,
+    mime_type: str,
+    write_file,
+    breadcrumb_message: str,
+    log_message: str,
+    log_args: tuple,
+    source_url: str | None = None,
+    store: Store | None = None,
+) -> QueuedDocument:
+    """Write the uploaded artifact and initial status row, cleaning up on failure."""
+    settings.ensure_storage_dirs()
+    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
+    try:
+        write_file(upload_path)
+        write_document_status(
+            document_id,
+            file_name=safe_name,
+            status="queued",
+            source_kind=kind,
+            mime_type=mime_type,
+            store=store,
+        )
+    except Exception:
+        upload_path.unlink(missing_ok=True)
+        raise
+
     add_breadcrumb(
         "document",
-        "Upload queued for indexing",
+        breadcrumb_message,
         data={"document_id": document_id, "source_kind": kind},
     )
     logger.info(
-        "queued upload %s (%s)",
-        document_id,
-        kind,
+        log_message,
+        *log_args,
         extra={
             "event": "document_queued",
             "document_id": document_id,
@@ -262,6 +292,7 @@ def enqueue_upload(
         upload_path=upload_path,
         source_kind=kind,
         mime_type=mime_type,
+        source_url=source_url,
     )
 
 
@@ -272,40 +303,18 @@ def enqueue_url_import(
     document_id = str(uuid4())
     base_name = result.title or urlparse(result.final_url).netloc or "imported-page"
     safe_name = loaders.sanitize_file_name(f"{base_name}.txt", loaders.TXT)
-    settings.ensure_storage_dirs()
-    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
     mime_type = loaders.mime_type_for(loaders.URL)
-
-    upload_path.write_text(result.text, encoding="utf-8")
-    write_document_status(
-        document_id,
-        file_name=safe_name,
-        status="queued",
-        source_kind=loaders.URL,
-        mime_type=mime_type,
-        store=store,
-    )
-    add_breadcrumb(
-        "document",
-        "URL import queued for indexing",
-        data={"document_id": document_id, "source_kind": loaders.URL},
-    )
-    logger.info(
-        "queued URL import %s",
-        document_id,
-        extra={
-            "event": "document_queued",
-            "document_id": document_id,
-            "source_kind": loaders.URL,
-        },
-    )
-    return QueuedDocument(
+    return _persist_upload_and_queue(
         document_id=document_id,
-        file_name=safe_name,
-        upload_path=upload_path,
-        source_kind=loaders.URL,
+        safe_name=safe_name,
+        kind=loaders.URL,
         mime_type=mime_type,
+        write_file=lambda path: path.write_text(result.text, encoding="utf-8"),
+        breadcrumb_message="URL import queued for indexing",
+        log_message="queued URL import %s",
+        log_args=(document_id,),
         source_url=result.final_url,
+        store=store,
     )
 
 
