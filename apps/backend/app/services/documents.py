@@ -45,6 +45,48 @@ _TOMBSTONE_TTL_SECONDS = 24 * 60 * 60
 _active_indexing: set[str] = set()
 _active_indexing_lock = threading.Lock()
 
+# File metadata (display name + media type) is written once when a document is
+# uploaded and never changes. Remembering it in-process lets the file endpoint
+# stream bytes straight off local disk without paying a Neon round-trip on
+# every PDF Range request. Entries are scoped to the current store instance so
+# tests that swap in a fresh MemoryStore never see stale metadata.
+_file_metadata_store: Store | None = None
+_file_metadata_cache: dict[str, tuple[str, str]] = {}
+_file_metadata_lock = threading.Lock()
+
+
+def _remember_file_metadata(
+    store: Store, document_id: str, file_name: str, mime_type: str
+) -> None:
+    global _file_metadata_store
+    with _file_metadata_lock:
+        if _file_metadata_store is not store:
+            _file_metadata_cache.clear()
+            _file_metadata_store = store
+        _file_metadata_cache[document_id] = (file_name, mime_type)
+
+
+def _cached_file_metadata(
+    store: Store, document_id: str
+) -> tuple[str, str] | None:
+    with _file_metadata_lock:
+        if _file_metadata_store is not store:
+            return None
+        return _file_metadata_cache.get(document_id)
+
+
+def _forget_file_metadata(store: Store, document_id: str) -> None:
+    with _file_metadata_lock:
+        if _file_metadata_store is store:
+            _file_metadata_cache.pop(document_id, None)
+
+
+def _clear_file_metadata_cache() -> None:
+    global _file_metadata_store
+    with _file_metadata_lock:
+        _file_metadata_cache.clear()
+        _file_metadata_store = None
+
 
 @dataclass(frozen=True)
 class QueuedDocument:
@@ -103,12 +145,14 @@ def write_document_status(
     index_attempts: int | None = None,
     store: Store | None = None,
 ) -> None:
-    (store or get_store()).write_status(
+    active_store = store or get_store()
+    resolved_mime_type = mime_type or loaders.mime_type_for(source_kind)
+    active_store.write_status(
         document_id,
         file_name=file_name,
         status=status,
         source_kind=source_kind,
-        mime_type=mime_type or loaders.mime_type_for(source_kind),
+        mime_type=resolved_mime_type,
         chunks_indexed=chunks_indexed,
         error=error,
         summary=summary,
@@ -120,6 +164,7 @@ def write_document_status(
         insights_status=insights_status,
         index_attempts=index_attempts,
     )
+    _remember_file_metadata(active_store, document_id, file_name, resolved_mime_type)
 
 
 def find_uploaded_file(document_id: str) -> Path | None:
@@ -161,12 +206,25 @@ def ensure_document_exists(
 def get_document_file(
     document_id: str, *, store: Store | None = None
 ) -> tuple[Path, str, str]:
-    status = read_document_status(document_id, store=store)
+    active_store = store or get_store()
     upload_path = find_uploaded_file(document_id)
     if upload_path is None:
         raise NotFoundError("Document file not found.")
-    media_type = status.mime_type or loaders.mime_type_for(status.source_kind)
-    return upload_path, media_type, status.file_name
+
+    cached = _cached_file_metadata(active_store, document_id)
+    if cached is None:
+        # Cache miss after a process restart: confirm the status row still
+        # exists and take the authoritative name/media type from it. Normal
+        # uploads populate the cache in write_document_status, so the hot path
+        # never reaches this branch.
+        status = read_document_status(document_id, store=active_store)
+        media_type = status.mime_type or loaders.mime_type_for(status.source_kind)
+        file_name = status.file_name
+        _remember_file_metadata(active_store, document_id, file_name, media_type)
+    else:
+        file_name, media_type = cached
+
+    return upload_path, media_type, file_name
 
 
 def get_document_text(
@@ -353,7 +411,9 @@ def delete_document_files(
     document_id: str, *, store: Store | None = None
 ) -> None:
     _remember_deleted(document_id)
-    (store or get_store()).delete_document(document_id)
+    active_store = store or get_store()
+    active_store.delete_document(document_id)
+    _forget_file_metadata(active_store, document_id)
     shutil.rmtree(settings.vectorstores_dir / document_id, ignore_errors=True)
     legacy_status = settings.vectorstores_dir / f"{document_id}.json"
     if legacy_status.exists():

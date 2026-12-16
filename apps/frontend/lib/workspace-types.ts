@@ -91,6 +91,8 @@ export type DocumentSummary = {
   insightsStatus?: "pending" | "ready" | "unavailable";
   /** True when queued/indexing has not progressed for too long. */
   stalled?: boolean;
+  /** Client-only: optimistic switch waiting for workspace hydration. */
+  detailsPending?: boolean;
 };
 
 export function hasDocumentInsights(

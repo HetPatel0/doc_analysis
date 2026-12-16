@@ -149,6 +149,29 @@ def test_file_endpoint_404_when_upload_missing(client):
     assert client.get("/documents/doc2/file").status_code == 404
 
 
+def test_file_endpoint_404_when_status_row_missing(client, isolated_storage):
+    (isolated_storage["uploads"] / "orphan-a.pdf").write_bytes(b"%PDF-1.4 body")
+    assert client.get("/documents/orphan/file").status_code == 404
+
+
+def test_file_endpoint_refreshes_metadata_after_delete_and_reupload(
+    client, isolated_storage
+):
+    documents.write_document_status("doc1", file_name="a.pdf", status="ready")
+    (isolated_storage["uploads"] / "doc1-a.pdf").write_bytes(b"%PDF-1.4 one")
+    first = client.get("/documents/doc1/file")
+    assert first.status_code == 200
+    assert "a.pdf" in first.headers["content-disposition"]
+
+    documents.delete_document_files("doc1")
+    documents.write_document_status("doc1", file_name="b.pdf", status="ready")
+    (isolated_storage["uploads"] / "doc1-b.pdf").write_bytes(b"%PDF-1.4 two")
+    second = client.get("/documents/doc1/file")
+    assert second.status_code == 200
+    assert second.content == b"%PDF-1.4 two"
+    assert "b.pdf" in second.headers["content-disposition"]
+
+
 def test_file_endpoint_serves_text_media_type(client, isolated_storage):
     documents.write_document_status(
         "doc-text",

@@ -17,7 +17,9 @@ export const GET = withWorkspaceRoute(
     if (state.activeDocument) {
       const hydrated = await syncDocumentStatus(
         actor,
-        state.activeDocument.documentId
+        state.activeDocument.documentId,
+        undefined,
+        actor.activeDocument ?? undefined
       ).catch(() => null);
 
       if (hydrated) {
@@ -43,11 +45,16 @@ export const POST = withWorkspaceRoute(
       );
     }
 
+    const knownDocument = actor.documents.find(
+      (document) => document.documentId === body.documentId
+    );
     const state = await selectActiveDocumentForActor(actor, body.documentId);
     if (state.activeDocument) {
       const hydrated = await syncDocumentStatus(
         actor,
-        state.activeDocument.documentId
+        state.activeDocument.documentId,
+        undefined,
+        knownDocument
       ).catch(() => null);
 
       if (hydrated) {

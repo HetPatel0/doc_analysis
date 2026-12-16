@@ -56,7 +56,11 @@ export function useDocumentLifecycle({
 
   // Poll for optional insights once a document reaches `ready`.
   useEffect(() => {
-    if (!activeDocumentId || document?.status !== "ready") {
+    if (
+      !activeDocumentId ||
+      document?.status !== "ready" ||
+      document?.detailsPending
+    ) {
       return;
     }
     if (detailsFetchedRef.current === activeDocumentId) {
@@ -115,6 +119,7 @@ export function useDocumentLifecycle({
   useEffect(() => {
     if (
       !activeDocumentId ||
+      document?.detailsPending ||
       (document?.status !== "queued" && document?.status !== "indexing") ||
       document?.stalled
     ) {
@@ -134,7 +139,13 @@ export function useDocumentLifecycle({
     return () => {
       cancelled = true;
     };
-  }, [activeDocumentId, document?.status, document?.stalled, setDocument]);
+  }, [
+    activeDocumentId,
+    document?.detailsPending,
+    document?.status,
+    document?.stalled,
+    setDocument,
+  ]);
 
   const pollDocumentStatus = useCallback(
     async (documentId: string) => {
