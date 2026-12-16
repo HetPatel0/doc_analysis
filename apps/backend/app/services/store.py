@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -236,6 +237,34 @@ class PostgresStore:
         self._lock = threading.Lock()
         self._pool = None
         self._pool_lock = threading.Lock()
+        # Status rows change rarely (queued -> indexing -> ready). Caching them
+        # in-process avoids paying a Neon round-trip on every status poll,
+        # workspace snapshot, and PDF file request. Local writes invalidate the
+        # entry immediately; short TTLs bound staleness across workers.
+        self._status_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._status_cache_lock = threading.Lock()
+
+    @staticmethod
+    def _status_cache_ttl(record: dict[str, Any]) -> float:
+        status = record.get("status")
+        if status == "failed":
+            return 30.0
+        if status == "ready" and record.get("insights_status") in {
+            "ready",
+            "unavailable",
+            "failed",
+        }:
+            return 30.0
+        return 5.0
+
+    def _cache_status(self, document_id: str, record: dict[str, Any]) -> None:
+        expires_at = time.monotonic() + self._status_cache_ttl(record)
+        with self._status_cache_lock:
+            self._status_cache[document_id] = (expires_at, dict(record))
+
+    def _invalidate_status(self, document_id: str) -> None:
+        with self._status_cache_lock:
+            self._status_cache.pop(document_id, None)
 
     # -- connection / schema -------------------------------------------------
 
@@ -361,7 +390,9 @@ class PostgresStore:
             insights_status=insights_status,
             index_attempts=index_attempts,
         )
-        with self._connect() as conn, conn.cursor() as cur:
+        from psycopg.rows import dict_row
+
+        with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
                 insert into document_index (
@@ -388,6 +419,10 @@ class PostgresStore:
                     insights_status = excluded.insights_status,
                     index_attempts = coalesce(excluded.index_attempts, document_index.index_attempts),
                     updated_at = now()
+                returning document_id, file_name, source_kind, mime_type, status,
+                          chunks_indexed, error, summary, key_points, action_items,
+                          quiz, ocr_used, ocr_provider, insights_status,
+                          index_attempts, updated_at
                 """,
                 (
                     document_id,
@@ -407,8 +442,19 @@ class PostgresStore:
                     index_attempts,
                 ),
             )
+            stored = cur.fetchone()
+        if stored:
+            self._cache_status(document_id, dict(stored))
+        else:
+            self._invalidate_status(document_id)
 
     def read_status(self, document_id: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._status_cache_lock:
+            cached = self._status_cache.get(document_id)
+            if cached and cached[0] > now:
+                return dict(cached[1])
+
         self.ensure_schema()
         from psycopg.rows import dict_row
 
@@ -423,7 +469,11 @@ class PostgresStore:
                 (document_id,),
             )
             row = cur.fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        record = dict(row)
+        self._cache_status(document_id, record)
+        return dict(record)
 
     def list_stalled(self, stale_before: datetime) -> list[dict[str, Any]]:
         self.ensure_schema()
@@ -589,6 +639,7 @@ class PostgresStore:
             cur.execute(
                 "delete from document_index where document_id = %s", (document_id,)
             )
+        self._invalidate_status(document_id)
 
 
 class MemoryStore:

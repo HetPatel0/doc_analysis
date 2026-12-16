@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Message } from "@/components/chat-message";
+import {
+  getCachedMessages,
+  setCachedMessages,
+  updateCachedMessages,
+} from "@/lib/chat-cache";
 import { citationsFromSources } from "@/lib/citations";
 import { reportError, toErrorMessage } from "@/lib/errors";
 import type { Citation, DocumentSummary } from "@/lib/workspace-types";
@@ -76,12 +81,39 @@ export function useChat({
   const documentRef = useRef(document);
   documentRef.current = document;
 
+  /**
+   * Update a chat's messages whether it is still the active document (state +
+   * cache) or was switched away from mid-stream (cache only, so the newer
+   * document's visible messages are never touched).
+   */
+  const updateChatMessages = useCallback(
+    (documentId: string, update: (current: Message[]) => Message[]) => {
+      if (documentRef.current?.documentId === documentId) {
+        setMessages((current) => {
+          const next = update(current);
+          setCachedMessages(documentId, next);
+          return next;
+        });
+      } else {
+        updateCachedMessages(documentId, update);
+      }
+    },
+    []
+  );
+
   const appendAssistant = useCallback((content: string) => {
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: "assistant", content },
-    ]);
-  }, []);
+    const documentId = documentRef.current?.documentId;
+    const nextMessage: Message = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content,
+    };
+    if (documentId) {
+      updateChatMessages(documentId, (current) => [...current, nextMessage]);
+      return;
+    }
+    setMessages((current) => [...current, nextMessage]);
+  }, [updateChatMessages]);
 
   useEffect(() => {
     abortRef.current?.abort();
@@ -92,11 +124,21 @@ export function useChat({
       return;
     }
 
+    const activeDocument = documentRef.current;
+    const cached = getCachedMessages(documentId);
+    const initial = cached ?? (activeDocument ? [documentIntroMessage(activeDocument)] : null);
+    if (initial) {
+      setMessages(initial);
+      if (!cached) {
+        setCachedMessages(documentId, initial);
+      }
+    }
+
     let cancelled = false;
 
     async function load() {
-      const activeDocument = documentRef.current;
-      if (!activeDocument) {
+      const currentDocument = documentRef.current;
+      if (!currentDocument || currentDocument.documentId !== documentId) {
         return;
       }
 
@@ -115,6 +157,13 @@ export function useChat({
           return;
         }
 
+        // If the user sent a message (or a stream updated the cache) while
+        // history was in flight, keep the local optimistic state instead of
+        // clobbering it with the older snapshot.
+        if (initial && getCachedMessages(documentId) !== initial) {
+          return;
+        }
+
         const history: Message[] = result.messages
           .filter(
             (item) =>
@@ -128,15 +177,26 @@ export function useChat({
             content: item.content,
           }));
 
-        setMessages(
-          history.length > 0 ? history : [documentIntroMessage(activeDocument)]
-        );
+        const next =
+          history.length > 0
+            ? history
+            : [
+                documentIntroMessage(
+                  documentRef.current ?? currentDocument
+                ),
+              ];
+        setMessages(next);
+        setCachedMessages(documentId, next);
       } catch (error) {
         if (cancelled) {
           return;
         }
         reportError(error, { scope: "useChat.loadHistory", documentId });
-        setMessages([documentIntroMessage(documentRef.current ?? activeDocument)]);
+        const fallback = [
+          documentIntroMessage(documentRef.current ?? currentDocument),
+        ];
+        setMessages(fallback);
+        setCachedMessages(documentId, fallback);
       }
     }
 
@@ -155,6 +215,7 @@ export function useChat({
         return;
       }
 
+      const documentId = activeDocument.documentId;
       const recentHistory = messages
         .filter((message) => message.id !== "welcome" && !message.error)
         .slice(-6)
@@ -164,7 +225,7 @@ export function useChat({
       const controller = new AbortController();
       abortRef.current = controller;
 
-      setMessages((current) => [
+      updateChatMessages(documentId, (current) => [
         ...current,
         { id: crypto.randomUUID(), role: "user", content: trimmed },
         { id: assistantId, role: "assistant", content: "", streaming: true },
@@ -180,7 +241,7 @@ export function useChat({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            documentId: activeDocument.documentId,
+            documentId,
             message: trimmed,
             history: recentHistory,
           }),
@@ -220,7 +281,7 @@ export function useChat({
               const citations = payload.citations?.length
                 ? payload.citations
                 : citationsFromSources(payload.sources ?? []);
-              setMessages((current) =>
+              updateChatMessages(documentId, (current) =>
                 current.map((item) =>
                   item.id === assistantId ? { ...item, citations } : item
                 )
@@ -228,7 +289,7 @@ export function useChat({
             } else if (event === "token" && data) {
               const { token } = JSON.parse(data) as { token: string };
               streamedChars += token.length;
-              setMessages((current) =>
+              updateChatMessages(documentId, (current) =>
                 current.map((item) =>
                   item.id === assistantId
                     ? { ...item, content: item.content + token }
@@ -243,7 +304,7 @@ export function useChat({
           }
         }
 
-        setMessages((current) =>
+        updateChatMessages(documentId, (current) =>
           current.map((item) =>
             item.id === assistantId ? { ...item, streaming: false } : item
           )
@@ -252,17 +313,15 @@ export function useChat({
         onAfterSend?.();
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
-          if (documentRef.current?.documentId === activeDocument.documentId) {
-            setMessages((current) =>
-              current.map((item) =>
-                item.id === assistantId ? { ...item, streaming: false } : item
-              )
-            );
-          }
+          updateChatMessages(documentId, (current) =>
+            current.map((item) =>
+              item.id === assistantId ? { ...item, streaming: false } : item
+            )
+          );
           return;
         }
 
-        if (documentRef.current?.documentId !== activeDocument.documentId) {
+        if (documentRef.current?.documentId !== documentId) {
           return;
         }
 
@@ -270,7 +329,7 @@ export function useChat({
         const message = toErrorMessage(error, "Could not send the message.");
 
         if (streamedChars === 0) {
-          setMessages((current) =>
+          updateChatMessages(documentId, (current) =>
             current.map((item) =>
               item.id === assistantId
                 ? {
@@ -284,7 +343,7 @@ export function useChat({
             )
           );
         } else {
-          setMessages((current) => [
+          updateChatMessages(documentId, (current) => [
             ...current.map((item) =>
               item.id === assistantId ? { ...item, streaming: false } : item
             ),
@@ -302,8 +361,10 @@ export function useChat({
           onLimitReached?.();
         }
       } finally {
-        setIsSending(false);
-        abortRef.current = null;
+        if (abortRef.current === controller) {
+          setIsSending(false);
+          abortRef.current = null;
+        }
       }
     },
     [
@@ -314,6 +375,7 @@ export function useChat({
       onLimitReached,
       onStreamUpdate,
       prompt,
+      updateChatMessages,
     ]
   );
 

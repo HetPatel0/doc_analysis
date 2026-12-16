@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { documents, usageSubjects } from "@/lib/db/schema";
+import { clearOwnershipCacheForOwner } from "@/lib/server/ownership-cache";
 import {
   GUEST_CHAT_LIMIT,
   GUEST_UPLOAD_LIMIT,
@@ -174,6 +175,8 @@ async function claimGuestResources(guestId: string, userId: string) {
       })
       .where(and(eq(documents.ownerType, "guest"), eq(documents.ownerId, guestId)));
   });
+  clearOwnershipCacheForOwner({ type: "guest", ownerId: guestId });
+  clearOwnershipCacheForOwner({ type: "user", ownerId: userId });
 }
 
 export async function resolveActor(

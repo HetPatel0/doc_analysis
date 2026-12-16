@@ -47,7 +47,7 @@ export const GET = withWorkspaceRoute<{ documentId: string }>(
       headers.set("accept-ranges", "bytes");
     }
     if (!headers.has("cache-control")) {
-      headers.set("cache-control", "private, max-age=3600");
+      headers.set("cache-control", "private, max-age=86400, immutable");
     }
 
     return new NextResponse(file.body, { status: file.status, headers });

@@ -35,6 +35,7 @@ type DocSidebarProps = {
   userEmail?: string | null;
   theme: "light" | "dark";
   onSelect: (documentId: string) => void;
+  onPrefetch?: (documentId: string) => void;
   onDelete: (documentId: string) => void;
   onUpload: () => void;
   onImport: () => void;
@@ -69,6 +70,7 @@ export function DocSidebar({
   userEmail,
   theme,
   onSelect,
+  onPrefetch,
   onDelete,
   onUpload,
   onImport,
@@ -163,6 +165,8 @@ export function DocSidebar({
                     <button
                       type="button"
                       onClick={() => onSelect(doc.documentId)}
+                      onPointerEnter={() => onPrefetch?.(doc.documentId)}
+                      onFocus={() => onPrefetch?.(doc.documentId)}
                       disabled={isActive}
                       aria-current={isActive ? "true" : undefined}
                       className="min-w-0 flex-1 text-left disabled:cursor-default"

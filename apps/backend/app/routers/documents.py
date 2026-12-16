@@ -47,7 +47,7 @@ def get_document_file(
             media_type="text/plain; charset=utf-8",
             headers={
                 "Content-Disposition": f'inline; filename="{file_name}"',
-                "Cache-Control": "private, max-age=3600",
+                "Cache-Control": "private, max-age=86400, immutable",
             },
         )
 
@@ -57,7 +57,7 @@ def get_document_file(
         media_type=media_type,
         headers={
             "Content-Disposition": f'inline; filename="{file_name}"',
-            "Cache-Control": "private, max-age=3600",
+            "Cache-Control": "private, max-age=86400, immutable",
         },
     )
 

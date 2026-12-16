@@ -258,6 +258,7 @@ export function DocumentPanel({
           ) : isPdf ? (
             <PdfViewer
               key={document.documentId}
+              documentId={document.documentId}
               fileUrl={`/api/documents/${document.documentId}/file`}
               page={page}
               onPageChange={onPageChange}

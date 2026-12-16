@@ -12,6 +12,7 @@ import {
 
 import { authClient } from "@/lib/auth-client";
 import { toErrorMessage } from "@/lib/errors";
+import { prefetchPdf } from "@/lib/pdf-cache";
 import { SUPPORTED_UPLOAD_ACCEPT } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import {
@@ -200,15 +201,30 @@ export default function PdfChatShell() {
     }
   }
 
+  function prefetchDocument(documentId: string) {
+    if (documentId === document?.documentId) {
+      return;
+    }
+
+    const target = workspace.workspace?.documents.find(
+      (item) => item.documentId === documentId
+    );
+    if (target && isPdfDocument(target)) {
+      prefetchPdf(documentId, `/api/documents/${documentId}/file`);
+    }
+  }
+
   async function handleSelectDocument(documentId: string) {
     if (documentId === document?.documentId) {
       return;
     }
 
+    prefetchDocument(documentId);
+    setPanelTab("document");
+    setMobileTab("document");
+
     try {
       await workspace.selectDocument(documentId);
-      setPanelTab("document");
-      setMobileTab("document");
     } catch (error) {
       chat.appendAssistant(
         toErrorMessage(error, "Could not switch documents.")
@@ -254,6 +270,7 @@ export default function PdfChatShell() {
         userEmail={userEmail}
         theme={theme}
         onSelect={(documentId) => void handleSelectDocument(documentId)}
+        onPrefetch={prefetchDocument}
         onDelete={(documentId) => void handleDelete(documentId)}
         onUpload={() => fileInputRef.current?.click()}
         onImport={() => setShowUrlImport(true)}

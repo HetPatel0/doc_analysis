@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs, type DocumentProps } from "react-pdf";
 import {
   ChevronLeft,
@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 
 import { ScrollArea } from "@/components/scroll-area";
+import { invalidatePdfCache, loadPdfData } from "@/lib/pdf-cache";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 type PdfViewerProps = {
+  documentId: string;
   fileUrl: string;
   page: number;
   onPageChange: (page: number) => void;
@@ -32,7 +34,12 @@ type PdfDocument = Parameters<
   NonNullable<DocumentProps["onLoadSuccess"]>
 >[0];
 
-export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
+export function PdfViewer({
+  documentId,
+  fileUrl,
+  page,
+  onPageChange,
+}: PdfViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [baseWidth, setBaseWidth] = useState<number | null>(null);
@@ -42,13 +49,47 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
   const [renderedToken, setRenderedToken] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadedPdf, setLoadedPdf] = useState<{
+    token: string;
+    data: ArrayBuffer;
+  } | null>(null);
 
   // The skeleton state is derived from the identity of the render we are
   // waiting for, instead of being reset from an effect. Changing the document
   // or retrying produces a new token, so the skeleton returns without a
   // setState-in-effect cascade.
   const renderToken = `${fileUrl}-${reloadKey}`;
+  const pdfData = loadedPdf?.token === renderToken ? loadedPdf.data : null;
   const pageReady = renderedToken === renderToken;
+
+  // Fetch/read the bytes from the session cache. Returning to a previously
+  // opened document resolves from memory instead of re-downloading and
+  // re-parsing through Range requests.
+  useEffect(() => {
+    let cancelled = false;
+
+    loadPdfData(documentId, fileUrl)
+      .then((data) => {
+        if (!cancelled) {
+          setLoadError(null);
+          setLoadedPdf({ token: renderToken, data });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setRenderedToken(null);
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Could not load the PDF."
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [documentId, fileUrl, reloadKey, renderToken]);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -151,6 +192,7 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
           <button
             type="button"
             onClick={() => {
+              invalidatePdfCache(documentId);
               setLoadError(null);
               setReloadKey((current) => current + 1);
             }}
@@ -190,29 +232,32 @@ export function PdfViewer({ fileUrl, page, onPageChange }: PdfViewerProps) {
                   </div>
                 ) : null}
 
-                <Document
-                  key={`${fileUrl}-${reloadKey}`}
-                  file={fileUrl}
-                  suspense={false}
-                  onLoadSuccess={handleLoadSuccess}
-                  onLoadError={(error) => {
-                    setRenderedToken(null);
-                    setLoadError(error.message);
-                  }}
-                  loading={<span />}
-                  error={<span />}
-                  className="block"
-                >
-                  <Page
-                    pageNumber={page}
-                    width={pageWidth}
+                {pdfData ? (
+                  <Document
+                    key={`${fileUrl}-${reloadKey}`}
+                    file={pdfData}
                     suspense={false}
-                    renderTextLayer={false}
-                    renderAnnotationLayer={false}
-                    onRenderSuccess={() => setRenderedToken(renderToken)}
-                    className="block border border-border bg-white"
-                  />
-                </Document>
+                    onLoadSuccess={handleLoadSuccess}
+                    onLoadError={(error) => {
+                      setRenderedToken(null);
+                      invalidatePdfCache(documentId);
+                      setLoadError(error.message);
+                    }}
+                    loading={<span />}
+                    error={<span />}
+                    className="block"
+                  >
+                    <Page
+                      pageNumber={page}
+                      width={pageWidth}
+                      suspense={false}
+                      renderTextLayer={false}
+                      renderAnnotationLayer={false}
+                      onRenderSuccess={() => setRenderedToken(renderToken)}
+                      className="block border border-border bg-white"
+                    />
+                  </Document>
+                ) : null}
               </div>
             </div>
           )}

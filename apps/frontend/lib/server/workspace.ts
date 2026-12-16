@@ -19,6 +19,11 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/lib/server/errors";
+import {
+  forgetOwnershipForDocument,
+  isOwnershipCached,
+  markOwnershipCached,
+} from "@/lib/server/ownership-cache";
 import { teeAssistantStream } from "@/lib/server/sse";
 import {
   GUEST_CHAT_LIMIT,
@@ -55,6 +60,58 @@ export type DocumentFile = BackendFileResponse;
 
 const MAX_MESSAGE_CHARS = 20000;
 
+type HydratedCacheEntry = {
+  summary: DocumentSummary;
+  expiresAt: number;
+};
+
+const HYDRATED_CACHE_MAX_ENTRIES = 200;
+const hydratedStatusCache = new Map<string, HydratedCacheEntry>();
+
+function hydratedCacheTtl(summary: DocumentSummary): number {
+  const terminal =
+    summary.status === "failed" ||
+    (summary.status === "ready" &&
+      (summary.insightsStatus === "ready" ||
+        summary.insightsStatus === "unavailable"));
+  return terminal ? 5 * 60_000 : 2_000;
+}
+
+function getCachedHydratedStatus(
+  documentId: string
+): DocumentSummary | null {
+  const entry = hydratedStatusCache.get(documentId);
+  if (!entry) {
+    return null;
+  }
+  if (entry.expiresAt <= Date.now()) {
+    hydratedStatusCache.delete(documentId);
+    return null;
+  }
+  return entry.summary;
+}
+
+function setCachedHydratedStatus(summary: DocumentSummary): void {
+  hydratedStatusCache.delete(summary.documentId);
+  hydratedStatusCache.set(summary.documentId, {
+    summary,
+    expiresAt: Date.now() + hydratedCacheTtl(summary),
+  });
+
+  while (hydratedStatusCache.size > HYDRATED_CACHE_MAX_ENTRIES) {
+    const oldest = hydratedStatusCache.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    hydratedStatusCache.delete(oldest);
+  }
+}
+
+function forgetDocumentCaches(documentId: string): void {
+  hydratedStatusCache.delete(documentId);
+  forgetOwnershipForDocument(documentId);
+}
+
 /** Prefer the backend's stored kind/MIME over the file-name guess. */
 function withBackendSource(
   summary: DocumentSummary,
@@ -88,6 +145,7 @@ export async function assertDocumentOwnership(
     throw new NotFoundError("Document not found for this workspace.");
   }
 
+  markOwnershipCached(actor, documentId);
   return document;
 }
 
@@ -95,7 +153,15 @@ export async function selectActiveDocumentForActor(
   actor: ActorContext,
   documentId: string
 ): Promise<WorkspaceState> {
-  const document = await assertDocumentOwnership(actor, documentId);
+  // The workspace snapshot already loaded every document owned by this actor,
+  // so switching only needs to persist the pointer. Avoid re-querying the row.
+  const document = actor.documents.find(
+    (item) => item.documentId === documentId
+  );
+  if (!document) {
+    throw new NotFoundError("Document not found for this workspace.");
+  }
+  markOwnershipCached(actor, documentId);
 
   const [usage] = await db
     .update(usageSubjects)
@@ -229,22 +295,33 @@ export async function deleteDocumentForActor(
         );
     }
   });
+  forgetDocumentCaches(documentId);
 }
 
 export async function listMessagesForActor(
   actor: ActorContext,
   documentId: string
 ): Promise<StoredMessage[]> {
-  await assertDocumentOwnership(actor, documentId);
-
-  // Fetch newest-first so long conversations keep the recent turns, then
-  // restore chronological order for rendering.
-  const rows = await db
+  // Ownership is usually confirmed already by the workspace switch. When it
+  // is not, run the ownership check and the message query in parallel so a
+  // first-time switch pays one round-trip instead of two.
+  const messagesPromise = db
     .select()
     .from(messages)
     .where(eq(messages.documentId, documentId))
     .orderBy(desc(messages.createdAt))
     .limit(200);
+
+  let rows: Awaited<typeof messagesPromise>;
+  if (isOwnershipCached(actor, documentId)) {
+    rows = await messagesPromise;
+  } else {
+    const [, resolvedRows] = await Promise.all([
+      assertDocumentOwnership(actor, documentId),
+      messagesPromise,
+    ]);
+    rows = resolvedRows;
+  }
 
   return rows.reverse().map((row) => ({
     id: row.id,
@@ -300,7 +377,9 @@ export async function streamChatForActor(
     throw new BadRequestError("Message is required.");
   }
 
-  await assertDocumentOwnership(actor, documentId);
+  if (!isOwnershipCached(actor, documentId)) {
+    await assertDocumentOwnership(actor, documentId);
+  }
 
   const currentChatCount = actor.usage?.chatCount ?? 0;
   if (actor.type === "guest" && currentChatCount >= GUEST_CHAT_LIMIT) {
@@ -358,9 +437,21 @@ export async function streamChatForActor(
 export async function syncDocumentStatus(
   actor: ActorContext,
   documentId: string,
-  client: BackendClient = backendClient
+  client: BackendClient = backendClient,
+  existingDocument?: DocumentRow
 ): Promise<DocumentSummary> {
-  const existing = await assertDocumentOwnership(actor, documentId);
+  const cachedSummary = getCachedHydratedStatus(documentId);
+  if (cachedSummary && isOwnershipCached(actor, documentId)) {
+    return cachedSummary;
+  }
+
+  const existing =
+    existingDocument ?? (await assertDocumentOwnership(actor, documentId));
+  markOwnershipCached(actor, documentId);
+  if (cachedSummary) {
+    return cachedSummary;
+  }
+
   const result = await client.getDocumentStatus(documentId);
 
   const chunksIndexed = result.chunks_indexed ?? null;
@@ -384,7 +475,7 @@ export async function syncDocumentStatus(
       )[0]
     : existing;
 
-  return {
+  const summary: DocumentSummary = {
     ...withBackendSource(
       toDocumentSummary(updated)!,
       result.source_kind,
@@ -398,6 +489,8 @@ export async function syncDocumentStatus(
     insightsStatus: result.insights_status,
     stalled: Boolean(result.stalled),
   };
+  setCachedHydratedStatus(summary);
+  return summary;
 }
 
 export async function getDocumentChunksForActor(
@@ -405,7 +498,9 @@ export async function getDocumentChunksForActor(
   documentId: string,
   client: BackendClient = backendClient
 ): Promise<DocumentChunk[]> {
-  await assertDocumentOwnership(actor, documentId);
+  if (!isOwnershipCached(actor, documentId)) {
+    await assertDocumentOwnership(actor, documentId);
+  }
   const chunks = await client.getDocumentChunks(documentId);
 
   return chunks.map((chunk) => ({
@@ -422,9 +517,10 @@ export async function retryDocumentForActor(
   documentId: string,
   client: BackendClient = backendClient
 ): Promise<DocumentSummary> {
-  await assertDocumentOwnership(actor, documentId);
+  const existing = await assertDocumentOwnership(actor, documentId);
+  hydratedStatusCache.delete(documentId);
   await client.retryDocument(documentId);
-  return syncDocumentStatus(actor, documentId, client);
+  return syncDocumentStatus(actor, documentId, client, existing);
 }
 
 export async function getDocumentFileForActor(
@@ -435,6 +531,8 @@ export async function getDocumentFileForActor(
   view?: string | null,
   client: BackendClient = backendClient
 ): Promise<DocumentFile> {
-  await assertDocumentOwnership(actor, documentId);
+  if (!isOwnershipCached(actor, documentId)) {
+    await assertDocumentOwnership(actor, documentId);
+  }
   return client.fetchDocumentFile(documentId, range, ifRange, view);
 }
