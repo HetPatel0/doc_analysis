@@ -245,6 +245,24 @@ and report to Sentry tagged with `request_id`, `route`, `method`, and
   `MISTRAL_API_KEY` repository secret. See `apps/backend/RAG.md` for the golden
   set, thresholds, and the current known failure.
 
+### Soak / load test
+
+Run `apps/backend/scripts/soak_test.py` to exercise concurrent upload → index →
+SSE `/chat/stream` → delete cycles and assert index queue completion, `/health/ready`
+pool health, memory growth, and SSE latency:
+
+```bash
+cd apps/backend
+# Offline smoke mode (in-process TestClient + MemoryStore + deterministic stubs)
+.venv/bin/python scripts/soak_test.py --concurrency 4 --iterations 2
+
+# Against a staging deployment
+.venv/bin/python scripts/soak_test.py \
+  --base-url https://bookify-staging.up.railway.app \
+  --secret "$BOOKIFY_API_SECRET" \
+  --concurrency 4 --iterations 2 --max-sse-p95-ms 15000
+```
+
 ## Known deploy gaps (after Phase 3.7)
 
 - Uploaded files still live on the volume; there is no object storage or

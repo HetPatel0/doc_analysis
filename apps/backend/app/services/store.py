@@ -82,6 +82,8 @@ class Store(Protocol):
 
     def ping(self) -> None: ...
 
+    def pool_stats(self) -> dict[str, Any]: ...
+
     def replace_chunks(
         self,
         document_id: str,
@@ -520,6 +522,16 @@ class PostgresStore:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("select 1")
 
+    def pool_stats(self) -> dict[str, Any]:
+        """Return connection pool metrics for health/soak diagnostics."""
+        if self._pool is None:
+            return {"mode": "direct" if self._schema_ready else "uninitialized"}
+        try:
+            stats = dict(self._pool.get_stats())
+        except Exception:
+            stats = {}
+        return {"mode": "pool", **stats}
+
     # -- chunks --------------------------------------------------------------
 
     def replace_chunks(
@@ -646,31 +658,36 @@ class MemoryStore:
     """In-process store for offline tests (same interface, cosine similarity)."""
 
     def __init__(self) -> None:
+        self._lock = threading.RLock()
         self.statuses: dict[str, dict[str, Any]] = {}
         self.chunks: dict[str, list[tuple[Document, list[float]]]] = defaultdict(list)
 
     def write_status(self, document_id: str, **kwargs: Any) -> None:
-        existing = self.statuses.get(document_id, {})
-        if kwargs.get("index_attempts") is None and "index_attempts" in existing:
-            kwargs["index_attempts"] = existing["index_attempts"]
-        self.statuses[document_id] = _status_row(document_id, **kwargs)
+        with self._lock:
+            existing = self.statuses.get(document_id, {})
+            if kwargs.get("index_attempts") is None and "index_attempts" in existing:
+                kwargs["index_attempts"] = existing["index_attempts"]
+            self.statuses[document_id] = _status_row(document_id, **kwargs)
 
     def read_status(self, document_id: str) -> dict[str, Any] | None:
-        status = self.statuses.get(document_id)
-        return dict(status) if status else None
+        with self._lock:
+            status = self.statuses.get(document_id)
+            return dict(status) if status else None
 
     def list_stalled(self, stale_before: datetime) -> list[dict[str, Any]]:
-        results = []
-        for s in self.statuses.values():
-            if s.get("status") in {"queued", "indexing"}:
-                updated_at = s.get("updated_at")
-                if updated_at and ensure_utc(updated_at) < stale_before:
-                    results.append(dict(s))
-        return results
+        with self._lock:
+            results = []
+            for s in self.statuses.values():
+                if s.get("status") in {"queued", "indexing"}:
+                    updated_at = s.get("updated_at")
+                    if updated_at and ensure_utc(updated_at) < stale_before:
+                        results.append(dict(s))
+            return results
 
     def set_updated_at(self, document_id: str, updated_at: datetime) -> None:
-        if document_id in self.statuses:
-            self.statuses[document_id]["updated_at"] = updated_at
+        with self._lock:
+            if document_id in self.statuses:
+                self.statuses[document_id]["updated_at"] = updated_at
 
     @contextmanager
     def advisory_lock(self, lock_id: int):
@@ -686,26 +703,31 @@ class MemoryStore:
             raise ValueError(
                 f"got {len(embeddings)} embeddings for {len(chunks)} chunks"
             )
-        self.chunks[document_id] = list(zip(chunks, embeddings, strict=True))
+        with self._lock:
+            self.chunks[document_id] = list(zip(chunks, embeddings, strict=True))
 
     def similarity_search(
         self, document_id: str, query_embedding: list[float], k: int
     ) -> list[Document]:
+        with self._lock:
+            entries = list(self.chunks.get(document_id, []))
         ranked = sorted(
-            self.chunks.get(document_id, []),
+            entries,
             key=lambda item: cosine_similarity(item[1], query_embedding),
             reverse=True,
         )
         return [doc for doc, _ in ranked[:k]]
 
     def count_chunks(self, document_id: str) -> int:
-        return len(self.chunks.get(document_id, []))
+        with self._lock:
+            return len(self.chunks.get(document_id, []))
 
     def list_chunks(self, document_id: str) -> list[dict[str, Any]]:
-        entries = sorted(
-            self.chunks.get(document_id, []),
-            key=lambda item: item[0].metadata.get("chunk_index", 0),
-        )
+        with self._lock:
+            entries = sorted(
+                self.chunks.get(document_id, []),
+                key=lambda item: item[0].metadata.get("chunk_index", 0),
+            )
         return [
             {
                 "chunk_index": doc.metadata.get("chunk_index", index),
@@ -719,9 +741,14 @@ class MemoryStore:
     def ping(self) -> None:
         return None
 
+    def pool_stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {"mode": "memory", "documents": len(self.statuses)}
+
     def delete_document(self, document_id: str) -> None:
-        self.statuses.pop(document_id, None)
-        self.chunks.pop(document_id, None)
+        with self._lock:
+            self.statuses.pop(document_id, None)
+            self.chunks.pop(document_id, None)
 
 
 _store: Store | None = None
