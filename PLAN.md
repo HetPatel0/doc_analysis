@@ -115,6 +115,7 @@ No new user-facing features in this phase.
 | 4.7 | Staging deployment: deploy a staging FE+BE, run the 4.2 smoke suite against it, confirm the full env matrix and secret rotation | "Deployable" is documented, not proven | `DEPLOY.md`, Vercel + Railway |
 | 4.8 | Repo hygiene: delete `chroma_db/` + `.venv.broken-*`, update pinned deps, run migrations on a DB copy, document rollback | Removes post-Phase-3 confusion and upgrade risk | repo root, `requirements.txt`, `drizzle/` |
 | 4.9 | Security pass: secret rotation path, CORS review, burst-test rate limits, upload fuzzing, URL-import SSRF review | Cheap now, expensive after a real incident | `app/security.py`, `url_import.py`, `rate-limit.ts` |
+| 4.10 | Full manual QA pass: test the whole app end-to-end against live Neon + Mistral (signup/login, guest→user claim, upload/URL import, preview, streaming chat, citations, delete) and fix real-env issues | Unit/E2E mocks miss real driver/network issues (e.g. `neon-http` lacking `db.transaction`) | `apps/frontend/`, `apps/backend/` |
 
 Exit criteria: e2e suite green in CI, a staging deploy that survives the failure
 drills, no unexplained failed/stalled documents after a 24h soak, and rollback
@@ -137,7 +138,7 @@ Do not start until Phase 4 exit criteria are met.
 
 ```
 Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2 → 4.6 → 4.4 → 4.3
-Now:     4.5 → 4.7 → 4.8 → 4.9
+Now:     4.5 → 4.7 → 4.8 → 4.9 → 4.10
 Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 
