@@ -153,6 +153,105 @@ creates `document_index`, `document_chunk`, the `vector` extension and its HNSW
 index on first connection. The database user must be allowed to
 `create extension vector` (the Neon owner is).
 
+## Data safety: backup, restore, and rollback
+
+### What lives where
+
+| Data | Location | Rebuildable? |
+|---|---|---|
+| Workspace rows, chat messages, usage, auth | Neon (`document`, `message`, `usage_subject`, auth tables) | No — backed up by Neon |
+| Index status, chunks, embeddings | Neon (`document_index`, `document_chunk`) | Derived from uploads + `MISTRAL_API_KEY` |
+| Original uploads and URL-import text | Railway volume `$BOOKIFY_STORAGE_DIR/uploads/` | No — copy or snapshot the volume |
+
+The vector index is derived data, but a restored row whose upload file is
+missing cannot be previewed or re-indexed. Treat the Neon branch and the
+uploads volume as one backup pair: restore them from (or to) the same point in
+time. Take a Railway volume snapshot/copy before destructive operations; a
+Neon restore does not cover files on the volume.
+
+### Verify a Neon backup / restore on a copy
+
+1. In the Neon console, restore the production branch to a point in time (or
+   create a branch from the backup/PITR timestamp). Neon restore does not
+   overwrite the source branch; it produces a new branch with its own
+   `DATABASE_URL`.
+2. Copy `$BOOKIFY_STORAGE_DIR/uploads` from the volume or backup to a scratch
+   path (keep it read-only; the check below does not modify it).
+3. Run the read-only data-safety check against the restored branch and uploads
+   copy:
+
+```bash
+cd apps/backend
+.venv/bin/python scripts/data_safety_check.py \
+  --database-url "postgresql://...neon.tech/neondb?sslmode=require" \
+  --uploads-dir /tmp/bookify-uploads-copy
+```
+
+Exit `0` means the `vector` extension and tables exist, every ready document
+has chunks and a matching upload file, and there are no orphaned chunks,
+upload files, workspace rows, or messages. Exit `1` lists each problem;
+`--json` prints the same report for automation. If the copy is backend-only
+(frontend tables absent), the workspace/message checks are skipped with a
+notice instead of failing.
+
+### Re-index a restored copy
+
+`scripts/reindex_documents.py` accepts `--database-url` and `--uploads-dir`, so
+it can target a Neon branch or restored copy without editing `.env` or touching
+production. The target host/database and uploads path are printed first
+(credentials are never printed).
+
+```bash
+cd apps/backend
+# Preview what the copy would re-embed (no API calls)
+.venv/bin/python scripts/reindex_documents.py \
+  --database-url "$NEON_BRANCH_URL" --uploads-dir /tmp/bookify-uploads-copy --dry-run
+
+# Re-index the copy (MISTRAL_API_KEY must be set)
+MISTRAL_API_KEY=... .venv/bin/python scripts/reindex_documents.py \
+  --database-url "$NEON_BRANCH_URL" --uploads-dir /tmp/bookify-uploads-copy
+```
+
+Re-run `data_safety_check.py` against the copy afterwards; only switch
+production to the restored branch once it reports zero errors.
+
+### Confirm deletion
+
+Deleting a document removes its upload file and legacy vector directory in the
+backend, its `document_chunk` and `document_index` rows, and then — in one
+frontend transaction — its `message` rows, `document` row, and any
+`usage_subject.active_document_id` pointer. Confirm a deletion left nothing
+behind:
+
+```bash
+cd apps/backend
+.venv/bin/python scripts/data_safety_check.py --document-id <uuid>
+```
+
+That prints every surviving trace (upload file, index row, chunks, workspace
+row, or messages) and exits `1` if any remain. A full run without
+`--document-id` scans the whole database for orphaned files, chunks, and
+messages.
+
+### Rollback
+
+1. **Frontend (Vercel):** promote the previous deployment (instant rollback).
+   Drizzle migrations in this repo are additive, so no DB change is needed to
+   run the previous build.
+2. **Backend (Railway):** redeploy the previous deployment. The `/data` volume
+   (uploads) survives redeploys and is shared by both versions; keep a single
+   replica as documented above.
+3. **Database:** roll back code first; restore Neon data only if a bad change
+   corrupted rows. Restore to a new Neon branch at the target timestamp, point
+   `DATABASE_URL` at that branch in both Vercel and Railway, and restore the
+   matching uploads-volume copy. If the index is stale or missing, run
+   `reindex_documents.py` with `--database-url` / `--uploads-dir`, then
+   `data_safety_check.py`, and only route traffic to the branch when it exits
+   `0`.
+4. **Secret mismatch:** rotate `BOOKIFY_API_SECRET` (Railway) and
+   `BACKEND_API_SECRET` (Vercel) together in the same deploy so the pair stays
+   aligned.
+
 ## Deploy checklist
 
 1. Backend env set (including `DATABASE_URL`), volume mounted,
@@ -170,6 +269,10 @@ index on first connection. The database user must be allowed to
 9. Redeploy the backend and confirm the document still opens (uploads volume +
    Neon index).
 10. Run `scripts/reindex_documents.py` once for documents uploaded before 3.1.
+11. Run `scripts/data_safety_check.py` and confirm it exits `0` (no orphaned
+    files, chunks, or messages).
+12. Confirm a deleted document leaves nothing behind with
+    `scripts/data_safety_check.py --document-id <uuid>` (see Data safety).
 
 ## Observability & Alerting
 
