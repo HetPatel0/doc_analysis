@@ -10,6 +10,13 @@ Usage, from `apps/backend` (needs MISTRAL_API_KEY and DATABASE_URL):
     .venv/bin/python scripts/reindex_documents.py
     .venv/bin/python scripts/reindex_documents.py --document-id <id>
 
+To rehearse a restore against a Neon branch and a copied volume, point the
+script at the copy explicitly (nothing in `.env` is modified):
+
+    .venv/bin/python scripts/reindex_documents.py \\
+        --database-url "$NEON_BRANCH_URL" \\
+        --uploads-dir /tmp/bookify-uploads-copy --dry-run
+
 The script is idempotent: `document_chunk` rows for a document are replaced and
 its `document_index` status is rewritten.
 """
@@ -21,12 +28,13 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--document-id",
@@ -39,7 +47,40 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="list what would be re-indexed without calling the API",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--database-url",
+        default=None,
+        help="override DATABASE_URL, e.g. a Neon branch or restored copy",
+    )
+    parser.add_argument(
+        "--uploads-dir",
+        default=None,
+        help="override the uploads directory, e.g. a copied volume",
+    )
+    return parser.parse_args(argv)
+
+
+def apply_target_overrides(args: argparse.Namespace) -> None:
+    """Point settings at the requested copy; never touches production config."""
+    from app.config import settings
+
+    if args.database_url:
+        settings.database_url = args.database_url.strip()
+        settings.store_backend = "postgres"
+    if args.uploads_dir:
+        settings.uploads_dir = Path(args.uploads_dir).expanduser().resolve()
+
+
+def describe_target(database_url: str, uploads_dir: Path) -> str:
+    """Describe the target without leaking credentials."""
+    if not database_url:
+        return f"store=memory uploads={uploads_dir}"
+    parsed = urlsplit(database_url)
+    host = parsed.hostname or "?"
+    if parsed.port:
+        host = f"{host}:{parsed.port}"
+    database = parsed.path.lstrip("/") or "?"
+    return f"database={host}/{database} uploads={uploads_dir}"
 
 
 UPLOAD_NAME = re.compile(
@@ -60,8 +101,8 @@ def uploaded_documents() -> list[tuple[str, str, Path]]:
     return found
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
 
     from dotenv import dotenv_values
 
@@ -70,12 +111,22 @@ def main() -> int:
             os.environ.setdefault(key, value)
 
     from app.config import settings
+    apply_target_overrides(args)
     from app.services import documents, loaders
     from app.services.store import get_store
 
     if not settings.database_url and settings.store_backend != "memory":
         print("DATABASE_URL is not set.", file=sys.stderr)
         return 2
+    if not settings.uploads_dir.is_dir():
+        print(
+            f"Uploads directory does not exist: {settings.uploads_dir}",
+            file=sys.stderr,
+        )
+        return 2
+
+    target_db = "" if settings.store_backend == "memory" else settings.database_url
+    print(f"Target: {describe_target(target_db, settings.uploads_dir)}")
 
     selected = set(args.document_id or [])
     targets = [

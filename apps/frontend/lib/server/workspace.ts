@@ -277,7 +277,15 @@ export async function deleteDocumentForActor(
   client: BackendClient = backendClient
 ): Promise<void> {
   await assertDocumentOwnership(actor, documentId);
-  await client.deleteDocument(documentId);
+  try {
+    await client.deleteDocument(documentId);
+  } catch (error) {
+    // If the backend already lost this document (partial failure or restore),
+    // still purge the workspace row and chat messages so nothing is orphaned.
+    if (!(error instanceof NotFoundError)) {
+      throw error;
+    }
+  }
 
   await db.transaction(async (tx) => {
     await tx.delete(messages).where(eq(messages.documentId, documentId));
