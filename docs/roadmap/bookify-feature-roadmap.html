@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookify — Deep Feature Research &amp; Product Roadmap</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans, "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      color: var(--foreground, #0F172A);
+      font-size: 13.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary, #2563EB);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .mono {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header strip (no outer banner card / no background) */
+    .masthead {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border, #E2E8F0);
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #475569);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--secondary, #F1F4F8);
+      color: var(--foreground, #0F172A);
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-radius: var(--radius, 0px);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--success, #16A34A);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      color: var(--foreground, #0F172A);
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--muted-foreground, #475569);
+      font-size: 13px;
+      max-width: 68ch;
+    }
+
+    /* Navigation Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border, #E2E8F0);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--card, #FFFFFF);
+      color: var(--muted-foreground, #475569);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: var(--radius, 0px);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--foreground, #0F172A);
+      background: var(--secondary, #F1F4F8);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary, #2563EB);
+      color: var(--primary-foreground, #FFFFFF);
+      border-color: var(--primary, #2563EB);
+    }
+
+    .tab-btn:focus-visible,
+    .chip-btn:focus-visible,
+    .card-toggle:focus-visible,
+    .pick-check:focus-visible,
+    .btn:focus-visible,
+    .search-input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--ring, #2563EB);
+      outline-offset: 2px;
+    }
+
+    .tab-count {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Core Cards & Boxes (16px padding + var(--radius)) */
+    .box {
+      background: var(--card, #FFFFFF);
+      color: var(--card-foreground, #0F172A);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+    }
+
+    .box-subtle {
+      background: var(--secondary, #F1F4F8);
+      color: var(--secondary-foreground, #0F172A);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+    }
+
+    .box-accent {
+      background: var(--accent-surface, var(--secondary, #EFF6FF));
+      color: var(--foreground, #0F172A);
+      border: 1px solid var(--primary, #2563EB);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+    }
+
+    .box-warn {
+      background: var(--warning-surface, var(--secondary, #FEF9C3));
+      color: var(--foreground, #0F172A);
+      border: 1px solid var(--warning, #D97706);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+    }
+
+    h2 {
+      margin: 0 0 4px 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--foreground, #0F172A);
+    }
+
+    h3 {
+      margin: 0 0 4px 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--foreground, #0F172A);
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted-foreground, #475569);
+    }
+
+    /* Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #475569);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--foreground, #0F172A);
+      line-height: 1.15;
+    }
+
+    .kpi-note {
+      font-size: 11px;
+      color: var(--muted-foreground, #475569);
+      line-height: 1.35;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 620px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .two-col, .three-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Charts */
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted-foreground, #475569);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      display: inline-block;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .chart-frame {
+      width: 100%;
+      position: relative;
+    }
+
+    .chart-frame svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .matrix-wrap {
+      height: 295px;
+    }
+
+    @media (max-width: 540px) {
+      .matrix-wrap {
+        height: 175px;
+      }
+    }
+
+    .radar-wrap {
+      height: 245px;
+    }
+
+    .dot-node {
+      cursor: pointer;
+      transition: opacity 0.14s ease;
+    }
+
+    .dot-node circle.outer {
+      transition: r 0.14s ease, stroke-width 0.14s ease;
+    }
+
+    .dot-node:hover circle.outer,
+    .dot-node.active circle.outer {
+      stroke-width: 2.5px;
+    }
+
+    .matrix-readout {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--secondary, #F1F4F8);
+      border-radius: var(--radius, 0px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    /* Badges & Tags */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--secondary, #F1F4F8);
+      color: var(--foreground, #0F172A);
+      border-radius: var(--radius, 0px);
+      white-space: nowrap;
+    }
+
+    .badge-primary {
+      background: var(--accent-surface, var(--secondary, #EFF6FF));
+      color: var(--primary, #1D4ED8);
+      border-color: var(--primary, #2563EB);
+    }
+
+    .badge-success {
+      background: var(--secondary, #ECFDF5);
+      color: var(--success, #15803D);
+      border-color: var(--success, #16A34A);
+    }
+
+    .badge-warn {
+      background: var(--warning-surface, var(--secondary, #FEF9C3));
+      color: var(--warning, #B45309);
+      border-color: var(--warning, #D97706);
+    }
+
+    .badge-danger {
+      background: var(--destructive-surface, var(--secondary, #FEE2E2));
+      color: var(--destructive, #DC2626);
+      border-color: var(--destructive, #DC2626);
+    }
+
+    .badge-info {
+      background: var(--secondary, #EFF6FF);
+      color: var(--info, #0369A1);
+      border-color: var(--info, #0284C7);
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--card, #FFFFFF);
+      color: var(--foreground, #0F172A);
+      border-radius: var(--radius, 0px);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: var(--secondary, #F1F4F8);
+    }
+
+    .btn-primary {
+      background: var(--primary, #2563EB);
+      border-color: var(--primary, #2563EB);
+      color: var(--primary-foreground, #FFFFFF);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+      background: var(--primary, #2563EB);
+    }
+
+    .btn-sm {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11px;
+    }
+
+    /* Filter Toolbar */
+    .filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-input, .select-input {
+      height: 30px;
+      border: 1px solid var(--border, #CBD5E1);
+      background: var(--card, #FFFFFF);
+      color: var(--foreground, #0F172A);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 0 9px;
+      border-radius: var(--radius, 0px);
+    }
+
+    .search-input {
+      flex: 1 1 180px;
+      min-width: 140px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      height: 26px;
+      padding: 0 9px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--card, #FFFFFF);
+      color: var(--muted-foreground, #475569);
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-radius: var(--radius, 0px);
+      cursor: pointer;
+    }
+
+    .chip-btn:hover {
+      background: var(--secondary, #F1F4F8);
+      color: var(--foreground, #0F172A);
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background: var(--primary, #2563EB);
+      border-color: var(--primary, #2563EB);
+      color: var(--primary-foreground, #FFFFFF);
+    }
+
+    /* Feature Cards */
+    .feature-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feature-card {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      transition: border-color 0.14s ease;
+    }
+
+    .feature-card.selected {
+      border-color: var(--primary, #2563EB);
+    }
+
+    .feature-head {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .feature-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .pick-wrap {
+      display: flex;
+      align-items: center;
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .pick-check {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--primary, #2563EB);
+      cursor: pointer;
+    }
+
+    .feature-title-block {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .feature-id-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .fid {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--primary, #2563EB);
+    }
+
+    .feature-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--foreground, #0F172A);
+      line-height: 1.3;
+    }
+
+    .feature-summary {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted-foreground, #475569);
+      line-height: 1.5;
+    }
+
+    .feature-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 25px;
+    }
+
+    .meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .impact-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: 4px;
+    }
+
+    .impact-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--border, #CBD5E1);
+      display: inline-block;
+    }
+
+    .impact-dot.on {
+      background: var(--primary, #2563EB);
+    }
+
+    .card-toggle {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border, #E2E8F0);
+      color: var(--muted-foreground, #475569);
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: var(--radius, 0px);
+      cursor: pointer;
+    }
+
+    .card-toggle:hover {
+      background: var(--secondary, #F1F4F8);
+      color: var(--foreground, #0F172A);
+    }
+
+    .feature-body {
+      display: none;
+      border-top: 1px solid var(--border, #E2E8F0);
+      background: var(--secondary, #F8FAFC);
+      padding: 14px 16px;
+      gap: 12px;
+      flex-direction: column;
+    }
+
+    .feature-card.open .feature-body {
+      display: flex;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .detail-grid {
+        grid-template-columns: 1fr;
+      }
+      .feature-meta-row {
+        padding-left: 0;
+      }
+    }
+
+    .detail-label {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #475569);
+      margin-bottom: 4px;
+    }
+
+    .detail-text {
+      margin: 0;
+      font-size: 12px;
+      color: var(--foreground, #0F172A);
+      line-height: 1.5;
+    }
+
+    .code-ref {
+      display: inline-block;
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      margin: 2px 3px 2px 0;
+      background: var(--code-background, var(--card, #FFFFFF));
+      border: 1px solid var(--border, #CBD5E1);
+      color: var(--foreground, #0F172A);
+      border-radius: var(--radius, 0px);
+    }
+
+    /* Selection Tray */
+    .tray {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--accent-surface, var(--secondary, #EFF6FF));
+      border: 1px solid var(--primary, #2563EB);
+      border-radius: var(--radius, 0px);
+      padding: 12px 16px;
+    }
+
+    .tray-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+    }
+
+    .tray-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      background: var(--card, #FFFFFF);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 620px;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border, #E2E8F0);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted-foreground, #475569);
+      background: var(--secondary, #F1F4F8);
+      white-space: nowrap;
+    }
+
+    td.center, th.center {
+      text-align: center;
+    }
+
+    td.col-bookify {
+      background: var(--accent-surface, var(--secondary, #EFF6FF));
+    }
+
+    .sym-yes {
+      font-weight: 700;
+      color: var(--success, #16A34A);
+    }
+    .sym-part {
+      font-weight: 700;
+      color: var(--warning, #D97706);
+    }
+    .sym-no {
+      color: var(--muted-foreground, #94A3B8);
+    }
+
+    /* Audit cards */
+    .audit-card {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--destructive, #DC2626);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .audit-card.med {
+      border-color: var(--warning, #D97706);
+    }
+
+    .audit-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Roadmap waves */
+    .wave {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--border, #E2E8F0);
+      border-radius: var(--radius, 0px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wave-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border, #E2E8F0);
+    }
+
+    .wave-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--foreground, #0F172A);
+    }
+
+    .wave-items {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .wave-items {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .wave-item {
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--secondary, #F8FAFC);
+      padding: 10px 12px;
+      border-radius: var(--radius, 0px);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .wave-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Don't build list */
+    .avoid-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .avoid-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--card, #FFFFFF);
+      border-radius: var(--radius, 0px);
+      font-size: 12px;
+    }
+
+    .avoid-x {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--destructive, #DC2626);
+      flex-shrink: 0;
+      padding-top: 1px;
+    }
+
+    /* Bar rows */
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-label-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .bar-track {
+      height: 10px;
+      width: 100%;
+      background: var(--secondary, #E2E8F0);
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius, 0px);
+    }
+
+    .bar-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+    }
+
+    /* Copy modal/inline preview */
+    .export-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid var(--border, #E2E8F0);
+      background: var(--code-background, var(--secondary, #F1F4F8));
+      padding: 12px 16px;
+      border-radius: var(--radius, 0px);
+    }
+
+    .export-drawer.open {
+      display: flex;
+    }
+
+    .export-drawer pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--foreground, #0F172A);
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    /* Mockup preview inside overview */
+    .mini-cite-demo {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .demo-bubble {
+      border-left: 2px solid var(--primary, #2563EB);
+      padding: 8px 12px;
+      background: var(--card, #FFFFFF);
+      border-top: 1px solid var(--border, #E2E8F0);
+      border-right: 1px solid var(--border, #E2E8F0);
+      border-bottom: 1px solid var(--border, #E2E8F0);
+    }
+
+    .demo-chip {
+      display: inline-flex;
+      align-items: center;
+      background: var(--primary, #2563EB);
+      color: var(--primary-foreground, #FFFFFF);
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      padding: 1px 5px;
+      margin: 0 2px;
+    }
+
+    .demo-popover {
+      border: 1px solid var(--primary, #2563EB);
+      background: var(--accent-surface, var(--secondary, #EFF6FF));
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+
+    .source-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .footer-note {
+      font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+      font-size: 10px;
+      color: var(--muted-foreground, #64748B);
+      padding-top: 8px;
+      border-top: 1px solid var(--border, #E2E8F0);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .empty-msg {
+      padding: 20px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted-foreground, #475569);
+      border: 1px dashed var(--border, #CBD5E1);
+      background: var(--card, #FFFFFF);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- MASTHEAD -->
+    <header class="masthead">
+      <div class="eyebrow-row">
+        <span class="eyebrow">Bookify Product Research · Codebase Audit + Market Benchmark</span>
+        <span class="status-pill"><span class="status-dot"></span>Phase 4.8 Done · Pre-Phase 5</span>
+      </div>
+      <h1>Where Bookify Should Go Next</h1>
+      <p class="lead">
+        Line-by-line review of <strong>apps/backend</strong> &amp; <strong>apps/frontend</strong> paired with 2025–2026 research across NotebookLM, Anara (Unriddle), SciSpace, Elicit, Humata, Readwise Reader, pgvector 0.8, and Mistral&rsquo;s latest API stack.
+      </p>
+    </header>
+
+    <!-- TABS -->
+    <nav class="tab-bar" role="tablist" aria-label="Research sections">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="features">Features <span class="tab-count">18</span></button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="competitors">Market Matrix</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="audit">Code Audit <span class="tab-count">6</span></button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="roadmap">Roadmap</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="sources">Costs &amp; Sources</button>
+    </nav>
+
+    <!-- ================= TAB 1: OVERVIEW ================= -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Feature Ideas</span>
+          <span class="kpi-value">18</span>
+          <span class="kpi-note">Across 5 product tracks, grounded in real files</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Effort S Ideas</span>
+          <span class="kpi-value">6</span>
+          <span class="kpi-note">5 quick-win moats + F17 export/share (1–3d each)</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Mistral-Native</span>
+          <span class="kpi-value">17/18</span>
+          <span class="kpi-note">Stays loyal to PLAN.md&rsquo;s single-provider rule</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Code Gaps Found</span>
+          <span class="kpi-value">6</span>
+          <span class="kpi-note">Concrete bugs/blind spots in current source</span>
+        </div>
+      </div>
+
+      <div class="box-accent">
+        <h3 style="margin-bottom:4px;">Core Thesis: Don&rsquo;t build another generic &ldquo;chat with PDF&rdquo; box</h3>
+        <p class="detail-text">
+          Reddit and Hacker News threads are blunt: users are fatigued by thin PDF wrappers that choke on tables, lose context past one file, and force readers to re-check claims manually. Bookify already has a strong foundation (<strong>Drafting Vellum UI, Better Auth, Neon + pgvector, SSE streaming, watchdog recovery, Playwright E2E, RAG eval harness</strong>). The highest-leverage move is doubling down on <strong>passage-level trust</strong>, fixing <strong>silent retrieval &amp; insights blind spots</strong>, unlocking <strong>multi-document synthesis</strong>, and using <strong>Mistral&rsquo;s own OCR 4.1 + Voxtral TTS/Transcribe</strong> to match NotebookLM &amp; Anara without adding a second AI vendor.
+        </p>
+      </div>
+
+      <!-- Impact x Effort Chart -->
+      <div class="box">
+        <div class="chart-head">
+          <div>
+            <h2>Impact vs. Effort Matrix (F1–F18)</h2>
+            <p class="sub">Click any dot to inspect why it matters and jump to its full codebase card.</p>
+          </div>
+          <div class="chart-legend" id="matrix-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--primary, #2563EB)"></span>Trust</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-2, #0D9488)"></span>RAG</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-3, #D97706)"></span>Multi-Doc</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-4, #7C3AED)"></span>Learning</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-5, #E11D48)"></span>Scale</span>
+          </div>
+        </div>
+        <div class="chart-frame matrix-wrap">
+          <svg id="matrix-svg" viewBox="0 0 680 290" role="img" aria-label="Impact versus effort scatter chart of 18 Bookify feature ideas"></svg>
+        </div>
+        <div class="matrix-readout" id="matrix-readout">
+          <span><strong>Tip:</strong> Hover or click any numbered node above. Top-left quadrant = highest ROI first.</span>
+          <button type="button" class="btn btn-sm" data-goto-tab="features">Browse all 18 &rarr;</button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Capability Score Comparison -->
+        <div class="box">
+          <div class="chart-head" style="margin-bottom:8px;">
+            <div>
+              <h2>Capability Coverage: Today vs. Roadmap</h2>
+              <p class="sub">Estimated readiness across 6 research-app pillars (0–10).</p>
+            </div>
+          </div>
+          <div class="chart-legend" style="margin-bottom:10px;">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--muted-foreground, #64748B)"></span>Today</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--primary, #2563EB)"></span>After Quick Wins</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-2, #0D9488)"></span>Full Roadmap</span>
+          </div>
+          <div class="bar-list" id="pillar-bars"></div>
+        </div>
+
+        <!-- Live Concept Preview: Citation Hover Quote Card -->
+        <div class="box">
+          <h2>What &ldquo;Passage-Level Trust&rdquo; Looks Like</h2>
+          <p class="sub" style="margin-bottom:10px;">Quick-win preview combining F1 (PDF text layer) + F2 (quote popover) + F3 (select-to-ask).</p>
+          <div class="mini-cite-demo">
+            <div class="demo-bubble">
+              <div class="mono" style="font-size:9.5px; letter-spacing:0.12em; color:var(--muted-foreground, #475569); margin-bottom:4px;">ASSISTANT · CONCISE MODE</div>
+              Refund requests must be submitted within <strong>14 days</strong> of the billing date <span class="demo-chip">p. 3</span> and prorated seats are excluded from partial refunds <span class="demo-chip" style="background:var(--accent-surface, #EFF6FF); color:var(--primary, #1D4ED8); border:1px solid var(--primary, #2563EB);">p. 4</span>.
+            </div>
+            <div class="demo-popover">
+              <div class="mono" style="font-size:9.5px; color:var(--primary, #1D4ED8); font-weight:700; margin-bottom:3px;">EXACT EXCERPT · PAGE 3, CHUNK 2 · CLICK TO HIGHLIGHT</div>
+              &ldquo;Refunds are issued within 14 days of purchase to the original payment method. Requests submitted after day 14 are ineligible for cash refunds.&rdquo;
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <span class="badge badge-primary">Follow-up: Exceptions for annual plans?</span>
+              <span class="badge">Copy quote</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="box-warn">
+        <div class="mono" style="font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--warning, #B45309); margin-bottom:4px;">Respecting PLAN.md sequencing</div>
+        <p class="detail-text">
+          <strong>Phase 4.9</strong> (security pass: secret rotation, CORS, burst limits, SSRF fuzzing) and <strong>Phase 4.10</strong> (live manual QA against Neon + Mistral) are still open in <code>PLAN.md</code>. Close those first alongside the tiny bug fixes in the Code Audit tab before shipping new growth features.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: FEATURE EXPLORER ================= -->
+    <section id="tab-features" class="tab-panel" role="tabpanel">
+      <div class="box filter-bar">
+        <div class="filter-row">
+          <input id="feature-search" class="search-input" type="search" placeholder="Search features, files, APIs (e.g. OCR, Voxtral, pdf-viewer, matrix)..." aria-label="Search features" />
+          <select id="effort-filter" class="select-input" aria-label="Filter by effort">
+            <option value="all">Effort: All</option>
+            <option value="S">Effort: S (Quick)</option>
+            <option value="M">Effort: M (Medium)</option>
+            <option value="L">Effort: L (Large)</option>
+          </select>
+          <select id="wave-filter" class="select-input" aria-label="Filter by phase">
+            <option value="all">Phase: All</option>
+            <option value="Quick Win">Quick Win</option>
+            <option value="Core Moat">Core Moat</option>
+            <option value="Differentiator">Differentiator</option>
+            <option value="Phase 5">Phase 5 Growth</option>
+          </select>
+        </div>
+        <div class="filter-row" id="track-chips">
+          <button type="button" class="chip-btn" data-track="all" aria-pressed="true">All (18)</button>
+          <button type="button" class="chip-btn" data-track="trust" aria-pressed="false">Trust (4)</button>
+          <button type="button" class="chip-btn" data-track="rag" aria-pressed="false">RAG &amp; AI (4)</button>
+          <button type="button" class="chip-btn" data-track="multidoc" aria-pressed="false">Multi-Doc (4)</button>
+          <button type="button" class="chip-btn" data-track="learning" aria-pressed="false">Learning (3)</button>
+          <button type="button" class="chip-btn" data-track="scale" aria-pressed="false">Scale &amp; Input (3)</button>
+        </div>
+      </div>
+
+      <!-- Interactive Pick List Tray -->
+      <div class="tray" id="pick-tray">
+        <div class="tray-info">
+          <strong id="pick-count">0 features selected for your build queue</strong>
+          <span class="sub" id="pick-hint">Check the boxes on any features you want to prioritize, then copy the spec back to chat.</span>
+        </div>
+        <div class="tray-actions">
+          <button type="button" class="btn btn-sm" id="select-quick-wins">Pick 6 Quick Wins</button>
+          <button type="button" class="btn btn-sm" id="clear-picks">Clear</button>
+          <button type="button" class="btn btn-sm btn-primary" id="export-picks">Copy Spec</button>
+        </div>
+      </div>
+
+      <div class="export-drawer" id="export-drawer">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="mono" style="font-size:10px; font-weight:700; text-transform:uppercase; color:var(--muted-foreground, #475569);" id="export-status">Markdown plan preview</span>
+          <button type="button" class="btn btn-sm" id="close-export">Close</button>
+        </div>
+        <pre id="export-text"></pre>
+      </div>
+
+      <div class="feature-list" id="feature-list"></div>
+    </section>
+
+    <!-- ================= TAB 3: COMPETITORS ================= -->
+    <section id="tab-competitors" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <h2>Competitive Feature Benchmark (2026)</h2>
+        <p class="sub" style="margin-bottom:12px;">
+          Where Bookify currently stands against the category leaders, and how implementing Tracks A–E shifts the board.
+          <span class="mono" style="margin-left:6px;"><span class="sym-yes">&#10003;</span> Strong &nbsp;<span class="sym-part">&#9680;</span> Partial &nbsp;<span class="sym-no">&mdash;</span> Missing</span>
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th class="center">Bookify Now</th>
+                <th class="center">Bookify + Plan</th>
+                <th class="center">NotebookLM</th>
+                <th class="center">Anara</th>
+                <th class="center">SciSpace</th>
+                <th class="center">Humata</th>
+                <th class="center">ChatPDF</th>
+              </tr>
+            </thead>
+            <tbody id="competitor-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="box">
+          <h3>What each leader wins on</h3>
+          <ul class="source-list" style="margin-top:6px;">
+            <li><strong>NotebookLM:</strong> Viral Audio/Video Overviews, Mind Maps, customizable Quizzes/Flashcards, Learning Guide coaching mode, inline source highlights.</li>
+            <li><strong>Anara (ex-Unriddle):</strong> Passage-level citations, <em>folder-to-table</em> matrix extraction with cited cells, note editor, Zotero/DOI sync.</li>
+            <li><strong>SciSpace:</strong> Academic paper reading, equation/jargon explanations from text selection, structured lit-review tables.</li>
+            <li><strong>Humata:</strong> Long legal/financial manual rooms, team sharing, strict zero-training privacy framing.</li>
+            <li><strong>Readwise Reader:</strong> Cross-format reading (EPUB, web, PDF), persistent highlights, Ghostreader inline ask, Obsidian/Markdown export.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>Bookify&rsquo;s realistic wedge</h3>
+          <p class="detail-text" style="margin-top:6px;">
+            Trying to out-Google NotebookLM on video generation is a trap. Bookify can carve out a sharp, loved niche as a <strong>fast, verifiable, distraction-free study &amp; research workbench</strong>:
+          </p>
+          <ul class="source-list" style="margin-top:8px;">
+            <li><strong>Sharper UI for deep reading:</strong> Drafting Vellum &amp; Prussian Rail already feels more serious than noisy chatbot wrappers.</li>
+            <li><strong>Honest citation proof:</strong> Quote hover + exact PDF highlight + explicit refusal when ungrounded.</li>
+            <li><strong>Single-vendor simplicity:</strong> Mistral handles chat, embeddings, OCR 4.1, structured JSON, transcription, and TTS 3.</li>
+            <li><strong>Open/self-hostable architecture:</strong> Clean Next.js + FastAPI + pgvector stack users and teams can trust.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: CODE AUDIT ================= -->
+    <section id="tab-audit" class="tab-panel" role="tabpanel">
+      <div class="box-subtle">
+        <h2>6 Concrete Gaps Found Directly in Your Code</h2>
+        <p class="sub">These are not generic suggestions — every line below was verified by reading the live repository files.</p>
+      </div>
+      <div class="feature-list" id="audit-list"></div>
+    </section>
+
+    <!-- ================= TAB 5: ROADMAP ================= -->
+    <section id="tab-roadmap" class="tab-panel" role="tabpanel">
+      <div class="wave">
+        <div class="wave-header">
+          <span class="wave-title">Wave 0 — Finish Stability &amp; Quick Bug Fixes</span>
+          <span class="badge badge-warn">~3–5 days</span>
+        </div>
+        <p class="sub">Keep PLAN.md&rsquo;s discipline intact before expanding scope.</p>
+        <div class="wave-items">
+          <div class="wave-item">
+            <div class="wave-item-top"><strong>PLAN.md 4.9 Security Pass</strong><span class="badge">Existing</span></div>
+            <span class="sub">Secret rotation path, CORS review, SSRF edge cases, rate-limit burst tests.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong>PLAN.md 4.10 Live QA Pass</strong><span class="badge">Existing</span></div>
+            <span class="sub">Full smoke against live Neon + Mistral (incl. guest claim &amp; streaming).</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong>Fix Semantic Chunk start_index</strong><span class="badge badge-primary">F6 prereq</span></div>
+            <span class="sub">Preserve character offset in <code>chunking.py</code> so TextViewer highlights work.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong>Persist source_kind &amp; citations JSONB</strong><span class="badge badge-primary">F2 prereq</span></div>
+            <span class="sub">Stop losing citation chunk metadata on refresh or mis-guessing URL kinds.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wave">
+        <div class="wave-header">
+          <span class="wave-title">Wave 1 — Trust &amp; Retrieval Quick Wins</span>
+          <span class="badge badge-primary">~1.5–2 weeks</span>
+        </div>
+        <p class="sub">Massive perceived quality leap with minimal schema risk — all Effort S/M.</p>
+        <div class="wave-items">
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F1</span> PDF Text Layer, Search &amp; Highlight</strong><span class="badge">S</span></div>
+            <span class="sub">Flip <code>renderTextLayer</code> on, add Ctrl+F + continuous scroll + highlight flash.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F2</span> Citation Hover Quote Cards</strong><span class="badge">S</span></div>
+            <span class="sub">Return excerpt text in citations SSE + save on <code>message</code> table.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F3</span> Select-to-Ask Floating Bar</strong><span class="badge">S</span></div>
+            <span class="sub">Highlight text in PDF/text viewer &rarr; Explain / Critique / Ask / Copy.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F5</span> Global tsvector + iterative_scan</strong><span class="badge">S</span></div>
+            <span class="sub">True SQL hybrid BM25 + dense fusion; fixes HNSW over-filtering.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F8</span> Answer Modes &amp; Smart Starters</strong><span class="badge">S</span></div>
+            <span class="sub">Doc-specific starters, Concise/Socratic/Quote-Only toggle, follow-up chips.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F7</span> Map-Reduce Cited Insights</strong><span class="badge">M</span></div>
+            <span class="sub">End the 12k-char blind spot; attach clickable page chips to insights.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wave">
+        <div class="wave-header">
+          <span class="wave-title">Wave 2 — Core Research Moats &amp; Multi-Doc</span>
+          <span class="badge badge-info">~3–4 weeks</span>
+        </div>
+        <p class="sub">Breaks the &ldquo;one PDF at a time&rdquo; ceiling and beats thin SaaS wrappers on hard documents.</p>
+        <div class="wave-items">
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F4</span> Mistral OCR 4.1 Per-Page + LaTeX</strong><span class="badge">M</span></div>
+            <span class="sub">Tables, equations, mixed scans, paragraph bboxes, 40-page warning.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F6</span> Contextual Retrieval Prefixes</strong><span class="badge">M</span></div>
+            <span class="sub">Prepend doc/section context before embedding; benchmark on rag_eval.py.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F11</span> Library Search, Threads &amp; Cmd+K</strong><span class="badge">M</span></div>
+            <span class="sub">Multiple threads per doc, filter/sort/rename, command palette.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F9</span> Notebooks &amp; Cross-Doc Chat</strong><span class="badge">L</span></div>
+            <span class="sub">Query/compare across folders of docs with <code>[file, p. X]</code> chips.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wave">
+        <div class="wave-header">
+          <span class="wave-title">Wave 3 — Differentiators, Active Recall &amp; Growth</span>
+          <span class="badge badge-success">~4–6 weeks (pairs with Phase 5)</span>
+        </div>
+        <p class="sub">High-retention workflows and viral sharing loops once core reading &amp; multi-doc shine.</p>
+        <div class="wave-items">
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F10</span> Folder-to-Table Matrix</strong><span class="badge">M</span></div>
+            <span class="sub">Anara/Elicit-style cited comparison table + CSV/MD export.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F12</span> Highlights, Notes &amp; Bookmarks</strong><span class="badge">M</span></div>
+            <span class="sub">Saved passages pinned to pages; feed highlights into chat/cards.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F13</span> Flashcards (SM-2) + Anki Export</strong><span class="badge">M</span></div>
+            <span class="sub">Upgrade passive quiz into active recall decks with source links.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F15</span> Concept Mind Map &amp; Timeline</strong><span class="badge">M</span></div>
+            <span class="sub">Interactive SVG map from JSON schema; click node &rarr; jump to page.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F16</span> EPUB, PPTX, XLSX, YouTube, Audio</strong><span class="badge">M</span></div>
+            <span class="sub">Books, slides, sheets, arXiv DOIs &amp; Voxtral Transcribe 3 lectures.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F18</span> R2/S3 Storage + Worker Queue</strong><span class="badge">M</span></div>
+            <span class="sub">Unlocks horizontal scaling, MP3 caching &amp; presigned PDF ranges.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F14</span> Audio Overviews (Voxtral TTS 3)</strong><span class="badge">L</span></div>
+            <span class="sub">Podcast/briefing player synced to pages; zero new AI vendor.</span>
+          </div>
+          <div class="wave-item">
+            <div class="wave-item-top"><strong><span class="fid">F17</span> Export &amp; Shareable Links</strong><span class="badge">S</span></div>
+            <span class="sub">MD/PDF/BibTeX exports + read-only <code>/s/[token]</code> study links.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="box-subtle">
+        <h2 style="margin-bottom:8px;">What NOT to Build Yet (Avoid Traps)</h2>
+        <ul class="avoid-list">
+          <li class="avoid-item"><span class="avoid-x">&times;</span><span><strong>Second LLM provider right now:</strong> Mistral already covers chat, embeddings, OCR 4.1, structured JSON, batching, prompt caching, Voxtral Transcribe 3 &amp; TTS 3. Adding OpenAI/Anthropic breaks your clean eval baseline.</span></li>
+          <li class="avoid-item"><span class="avoid-x">&times;</span><span><strong>Video Overviews:</strong> Heavy compute/cost and slow generation. Audio Overviews + interactive Mind Maps deliver 80% of the delight at a fraction of the engineering risk.</span></li>
+          <li class="avoid-item"><span class="avoid-x">&times;</span><span><strong>Separate vector database (Pinecone/Qdrant/Weaviate):</strong> Neon Postgres + <code>pgvector 0.8</code> (<code>iterative_scan</code>) + <code>tsvector</code> GIN is simpler, transactional, and cheaper at Bookify&rsquo;s scale.</span></li>
+          <li class="avoid-item"><span class="avoid-x">&times;</span><span><strong>Native iOS/Android apps:</strong> Ship responsive mobile improvements, PWA manifest, and offline-cached text/PDF reading first.</span></li>
+          <li class="avoid-item"><span class="avoid-x">&times;</span><span><strong>Real-time multiplayer Google-Docs editing:</strong> Start with async read-only share links (<code>F17</code>) before investing in CRDT/workspace permissions.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= TAB 6: COSTS & SOURCES ================= -->
+    <section id="tab-sources" class="tab-panel" role="tabpanel">
+      <div class="box">
+        <h2>Verified Mistral &amp; Infra Unit Economics (2026)</h2>
+        <p class="sub" style="margin-bottom:10px;">Why Bookify can add OCR tables, lecture transcription, and podcast-style audio briefings without blowing up API bills.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>API / Feature</th>
+                <th>Model / Tech</th>
+                <th>Verified Rate</th>
+                <th>Example Bookify Cost</th>
+                <th>Used By</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Layout &amp; Table OCR</strong></td>
+                <td class="mono">mistral-ocr-4-1</td>
+                <td class="mono">$4.00 / 1k pages ($2 batch)</td>
+                <td>25-page paper = <strong>$0.10</strong> ($0.05 batch)</td>
+                <td><span class="badge">F4</span></td>
+              </tr>
+              <tr>
+                <td><strong>Annotated OCR (Schema/BBox)</strong></td>
+                <td class="mono">mistral-ocr-4-1</td>
+                <td class="mono">$5.00 / 1k pages ($2.50 batch)</td>
+                <td>25-page paper = <strong>$0.125</strong> ($0.063 batch)</td>
+                <td><span class="badge">F4</span> <span class="badge">F1</span></td>
+              </tr>
+              <tr>
+                <td><strong>Audio Overview TTS</strong></td>
+                <td class="mono">Voxtral Mini TTS 3</td>
+                <td class="mono">$13.00 / 1M chars</td>
+                <td>5-min script (~4,500 chars) = <strong>$0.06</strong></td>
+                <td><span class="badge">F14</span></td>
+              </tr>
+              <tr>
+                <td><strong>Lecture Transcription</strong></td>
+                <td class="mono">Voxtral Mini Transcribe 3</td>
+                <td class="mono">$0.0035 / min</td>
+                <td>60-min lecture = <strong>$0.21</strong></td>
+                <td><span class="badge">F16</span></td>
+              </tr>
+              <tr>
+                <td><strong>Global Hybrid Search</strong></td>
+                <td class="mono">pgvector 0.8 + tsvector</td>
+                <td class="mono">$0 extra (on Neon)</td>
+                <td>Replaces missed exact-keyword lookups</td>
+                <td><span class="badge">F5</span></td>
+              </tr>
+              <tr>
+                <td><strong>Reranker note</strong></td>
+                <td class="mono">No native Mistral endpoint</td>
+                <td class="mono">Keep local RRF / LLM score</td>
+                <td>Avoids unrequested 3rd-party vendor</td>
+                <td><span class="badge">F5</span> <span class="badge">F6</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Research Sources Consulted</h2>
+        <ul class="source-list" style="margin-top:8px;">
+          <li><a href="https://blog.google/" target="_blank" rel="noreferrer">Google NotebookLM updates (2025–2026)</a> — Studio panel flashcards, quizzes, difficulty controls, &ldquo;Explain&rdquo; citations, Learning Guide, Mind Maps, Audio &amp; Video Overviews.</li>
+          <li><a href="https://docs.mistral.ai/" target="_blank" rel="noreferrer">Mistral AI Documentation (OCR 4.1 &amp; Voxtral 3)</a> — Paragraph-level bounding boxes, typed blocks (tables/equations), 170 languages, schema annotations, batch 50% discount, Voxtral Mini TTS 3 &amp; Transcribe 3 pricing, and confirmation of no native Mistral rerank endpoint.</li>
+          <li><a href="https://www.postgresql.org/" target="_blank" rel="noreferrer">pgvector 0.8 Iterative Index Scans</a> — Solving filtered HNSW under-recall via <code>hnsw.iterative_scan = 'relaxed_order'</code>; Neon Postgres supports <code>pgvector</code> + GIN <code>tsvector</code>.</li>
+          <li><a href="https://www.anthropic.com/" target="_blank" rel="noreferrer">Anthropic Contextual Retrieval</a> — Prepending short situational headers before embedding + BM25 indexing (with prompt caching) cuts retrieval failures substantially when combined with hybrid search.</li>
+          <li><a href="https://scispace.com/" target="_blank" rel="noreferrer">Competitor feature reviews</a> — Anara (ex-Unriddle) folder-to-table matrices &amp; passage citations, SciSpace academic reading &amp; explanations, Humata enterprise rooms, Elicit systematic reviews, ChatPDF simplicity, Readwise Reader Ghostreader &amp; cross-format highlighting.</li>
+          <li><strong>Community pain-point research (Reddit r/SaaS, r/LangChain, r/LLMDevs &amp; HN):</strong> Broken multi-column/table PDFs, lack of verifiable sentence-level proof, single-document ceilings, privacy fears, and paywalled wrapper fatigue.</li>
+          <li><strong>Bookify codebase files inspected directly:</strong> <code>PLAN.md</code>, <code>README.md</code>, <code>PRODUCT.md</code>, <code>DESIGN.md</code>, <code>RAG.md</code>, <code>apps/backend/app/config.py</code>, <code>schemas.py</code>, <code>dependencies.py</code>, <code>security.py</code>, <code>services/{chat,retrieval,insights,store,documents,formatting,loaders,ocr,chunking,query_rewrite,url_import}.py</code>, <code>apps/frontend/lib/db/schema/app.ts</code>, <code>lib/server/{actor,workspace,rate-limit}.ts</code>, <code>components/{pdf-chat-shell,chat-panel,chat-message,chat-composer,document-panel,document-insights,doc-sidebar,pdf-viewer,text-viewer}.tsx</code>, <code>hooks/use-chat.ts</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>Bookify Feature Research · Generated from live repo audit + web research</span>
+      <span id="footer-stats">18 ideas · 6 code gaps · Zero app files modified</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const TRACK_INFO = {
+        trust: { label: "Trust & Citations", color: "var(--primary, #2563EB)", textColor: "#FFFFFF" },
+        rag: { label: "RAG & AI Quality", color: "var(--chart-2, #0D9488)", textColor: "#0F172A" },
+        multidoc: { label: "Multi-Doc Workspace", color: "var(--chart-3, #D97706)", textColor: "#0F172A" },
+        learning: { label: "Active Learning", color: "var(--chart-4, #7C3AED)", textColor: "#FFFFFF" },
+        scale: { label: "Formats & Scale", color: "var(--chart-5, #E11D48)", textColor: "#FFFFFF" }
+      };
+
+      const FEATURES = [
+        {
+          id: "F1", track: "trust", effort: "S", impact: 5, wave: "Quick Win", mistralOnly: true,
+          x: 16, y: 90,
+          name: "PDF Text Layer, Search & Citation Highlighting",
+          summary: "Turn on selectable text, clickable PDF links, Ctrl+F in-document search, continuous scroll toggle, and highlight the target passage when a citation chip is clicked.",
+          why: "Reddit users consistently complain about black-box PDF viewers where you still have to hunt down the exact sentence on a dense page.",
+          how: "Enable renderTextLayer={true} and renderAnnotationLayer={true} in PdfViewer, load the matching pdfjs CSS, add an optional scroll-all-pages mode, and match the cited excerpt inside the text layer to flash a translucent Drafting Blue mark.",
+          files: ["apps/frontend/components/pdf-viewer.tsx:254", "apps/frontend/lib/citations.ts", "apps/frontend/app/globals.css"],
+          competitor: "NotebookLM, Anara, SciSpace"
+        },
+        {
+          id: "F2", track: "trust", effort: "S", impact: 5, wave: "Quick Win", mistralOnly: true,
+          x: 22, y: 84,
+          name: "Citation Hover Quote Cards + Persistent Metadata",
+          summary: "Hover any [p. 4] chip to preview the exact supporting chunk quote, and persist structured citation JSONB on the message table so page reloads keep full metadata.",
+          why: "Right now messages reload as plain strings and lose structured chunk data. Hover previews let readers verify claims in under a second without losing their place in the chat.",
+          how: "Include snippet (first ~240 chars or best-matching sentence) in formatting.build_citations(), emit it in the SSE 'sources' event, add nullable citations jsonb to Drizzle's message table, and render a flat Drafting Vellum popover on hover/focus.",
+          files: ["apps/backend/app/services/formatting.py:44", "apps/frontend/lib/db/schema/app.ts:73", "apps/frontend/components/chat-message.tsx", "apps/frontend/hooks/use-chat.ts"],
+          competitor: "Anara, NotebookLM, Perplexity"
+        },
+        {
+          id: "F3", track: "trust", effort: "S", impact: 4, wave: "Quick Win", mistralOnly: true,
+          x: 28, y: 74,
+          name: "Select-to-Ask Floating Action Bar",
+          summary: "Highlight any sentence in a PDF or text doc to trigger a compact toolbar: Explain simply, Summarize, Ask about this, or Copy with page citation.",
+          why: "Makes reading feel integrated rather than forcing users to copy-paste snippets into the bottom composer box repeatedly.",
+          how: "Listen to selectionchange inside PdfViewer (unlocked by F1) and TextViewer. Compute range rect, render a sharp 0px floating bar that populates/sends a scoped prompt quoting the selected text and current page/chunk.",
+          files: ["apps/frontend/components/pdf-viewer.tsx", "apps/frontend/components/text-viewer.tsx", "apps/frontend/components/chat-composer.tsx"],
+          competitor: "Readwise Ghostreader, SciSpace"
+        },
+        {
+          id: "F4", track: "trust", effort: "M", impact: 5, wave: "Core Moat", mistralOnly: true,
+          x: 56, y: 92,
+          name: "Mistral OCR 4.1 Per-Page + Tables, LaTeX & BBoxes",
+          summary: "Detect scanned pages individually instead of doc-wide average, warn when exceeding page cap, and parse tables/equations/bboxes cleanly with mistral-ocr-4-1.",
+          why: "Garbled tables, broken math equations, and missed appendix scans are the #1 technical complaint about AI PDF apps. Mistral OCR 4.1 outputs Markdown tables, LaTeX, and native paragraph bounding boxes at $4/1k pages ($2 batch).",
+          how: "Change ocr.needs_ocr() to evaluate per page; add ocr_truncated/pages_processed fields to DocumentStatusResponse; add an opt-in layout-aware OCR path for table/math-heavy docs; render LaTeX in chat-message.tsx with remark-math/rehype-katex; store bboxes for pixel-accurate highlights.",
+          files: ["apps/backend/app/services/ocr.py:49,112", "apps/backend/app/services/loaders.py", "apps/backend/app/schemas.py", "apps/frontend/components/chat-message.tsx"],
+          competitor: "SciSpace, Docling pipelines"
+        },
+        {
+          id: "F5", track: "rag", effort: "S", impact: 5, wave: "Quick Win", mistralOnly: true,
+          x: 25, y: 95,
+          name: "True Global Hybrid Search (tsvector + iterative_scan)",
+          summary: "Move lexical search into Postgres using a generated tsvector + GIN index fused with pgvector via RRF, and enable hnsw.iterative_scan for filtered queries.",
+          why: "Today BM25 only runs on the top 32 dense hits — exact statute numbers, IDs, acronyms, or rare terms missed by embeddings are gone forever. Global HNSW post-filtering also silently under-returns rows as doc count grows.",
+          how: "Add search_vector tsvector generated column + GIN index on document_chunk. Run dual vector + FTS CTEs fused via RRF in store.py. Set SET LOCAL hnsw.iterative_scan = 'relaxed_order' inside similarity search transactions. Re-benchmark with scripts/rag_eval.py.",
+          files: ["apps/backend/app/services/store.py:226,585", "apps/backend/app/services/retrieval.py", "apps/backend/scripts/rag_eval.py"],
+          competitor: "Production RAG baseline (pgvector 0.8)"
+        },
+        {
+          id: "F6", track: "rag", effort: "M", impact: 4, wave: "Core Moat", mistralOnly: true,
+          x: 52, y: 78,
+          name: "Contextual Retrieval Prefixes + Semantic Offset Fix",
+          summary: "Prepend short doc/section context headers to chunks before embedding & FTS indexing (Anthropic pattern), and fix missing start_index in semantic chunking.",
+          why: "Chunks like 'Revenue rose 14%' lose which company or year they came from. Contextual embeddings + BM25 dramatically lower retrieval failure rates; fixing start_index restores TextViewer jumps.",
+          how: "Preserve heading metadata in DOCX/MD/PDF loaders. Optionally run a cheap Mistral pass (with prompt caching/batch) to prepend 40–80 token context headers before embed_batched(). Populate start_index in _split_semantic() and measure lift on a harder real-world eval fixture.",
+          files: ["apps/backend/app/services/chunking.py:188", "apps/backend/app/services/documents.py:461", "apps/backend/app/services/loaders.py:212"],
+          competitor: "Anthropic Contextual Retrieval"
+        },
+        {
+          id: "F7", track: "rag", effort: "M", impact: 5, wave: "Core Moat", mistralOnly: true,
+          x: 44, y: 86,
+          name: "Whole-Document Map-Reduce Insights + Page Chips",
+          summary: "Replace the 12,000-character truncation in insights.py with hierarchical map-reduce summarization across the full document, with clickable page citations on every insight.",
+          why: "On a 100-page textbook or thesis, Bookify currently summarizes only the first ~5–8 pages and calls it done. Readers lose trust immediately when chapters 2–10 vanish.",
+          how: "Batch chunks into ~10k-char windows, generate short section digests in parallel/batch, reduce into summary + key_points + action_items + quiz JSON where each item carries {text, page, chunk}. Add a Regenerate button and Markdown copy in DocumentInsights.",
+          files: ["apps/backend/app/services/insights.py:17,126", "apps/backend/app/schemas.py:24", "apps/frontend/components/document-insights.tsx"],
+          competitor: "NotebookLM Reports, Adobe AI"
+        },
+        {
+          id: "F8", track: "rag", effort: "S", impact: 4, wave: "Quick Win", mistralOnly: true,
+          x: 18, y: 66,
+          name: "Answer Modes, Doc-Aware Starters & Follow-Up Chips",
+          summary: "Generate 3 tailored starter questions per doc, add a mode switch (Concise / Deep Dive / Socratic Tutor / Quote-Only / ELI5), and show clickable follow-ups after replies.",
+          why: "Hardcoded starters ('List key action items') feel robotic on novels or math papers. Socratic 'Learning Guide' mode is a standout NotebookLM 2025/2026 hit for students.",
+          how: "Extend insights.py JSON output with suggested_questions[]. Add optional mode field on ChatRequest mapping to concise system-prompt addenda in dependencies.py. Emit 2–3 follow-up chips in a lightweight SSE event after 'done'.",
+          files: ["apps/backend/app/dependencies.py:39", "apps/backend/app/schemas.py:8", "apps/frontend/components/chat-composer.tsx:7", "apps/frontend/components/chat-panel.tsx"],
+          competitor: "NotebookLM Learning Guide, Perplexity"
+        },
+        {
+          id: "F9", track: "multidoc", effort: "L", impact: 5, wave: "Differentiator", mistralOnly: true,
+          x: 86, y: 95,
+          name: "Notebooks / Folders & Cross-Document Chat",
+          summary: "Organize files into collections and ask questions spanning multiple documents at once ('Compare methodology in A vs. B', 'What changed in v2?'), with [file, p. X] citations.",
+          why: "Single-PDF chat hits a hard wall for real research, coursework, and contract review. Multi-source notebooks are the core reason users pay for Anara, Humata, and NotebookLM.",
+          how: "Add notebook + notebook_document tables in Drizzle, allow document_ids: list[str] on ChatRequest, query WHERE document_id = ANY(%s) in store.py with balanced per-doc retrieval so one big PDF doesn't drown out smaller ones, and switch the active viewer on citation click.",
+          files: ["apps/backend/app/schemas.py:8", "apps/backend/app/services/store.py", "apps/backend/app/services/chat.py", "apps/frontend/lib/db/schema/app.ts", "apps/frontend/components/doc-sidebar.tsx"],
+          competitor: "NotebookLM, Anara, Humata"
+        },
+        {
+          id: "F10", track: "multidoc", effort: "M", impact: 5, wave: "Differentiator", mistralOnly: true,
+          x: 62, y: 88,
+          name: "Structured Comparison Matrix (Folder-to-Table)",
+          summary: "Select N documents, define columns (or pick presets like Lit Review / Contract Audit / Resume Screen), and extract a cited matrix exportable to CSV or Markdown.",
+          why: "Anara and Elicit proved structured tables turn chaotic PDF piles into instant decisions. Every cell links back to the exact source page and quote.",
+          how: "Build backend services/extraction.py using Mistral Structured Outputs (JSON schema) per document/column against targeted retrieval queries (e.g., column name + hint). Store cells with citations and render a clean spreadsheet-style table with CSV/MD download.",
+          files: ["apps/backend/app/services/extraction.py (new)", "apps/backend/app/routers/notebooks.py (new)", "apps/frontend/components/matrix-view.tsx (new)"],
+          competitor: "Anara, Elicit, SciSpace"
+        },
+        {
+          id: "F11", track: "multidoc", effort: "M", impact: 4, wave: "Core Moat", mistralOnly: true,
+          x: 48, y: 70,
+          name: "Library Search, Multi-Thread Chats & Cmd+K Palette",
+          summary: "Filter/sort/rename docs in the rail, support multiple named chat threads per document (instead of one flat endless log), and add a keyboard Cmd+K launcher.",
+          why: "Once a user uploads 10+ docs, one flat sidebar list and one un-organized chat per file get messy fast. Cmd+K fits Bookify's precision drafting-tool aesthetic naturally.",
+          how: "Add thread table linked to document_id (backfill existing messages), add rename + sort + search filter in doc-sidebar.tsx, and wire a lightweight Cmd+K modal jumping across docs, threads, pages, modes, and upload/import.",
+          files: ["apps/frontend/components/doc-sidebar.tsx", "apps/frontend/lib/db/schema/app.ts", "apps/frontend/hooks/use-chat.ts"],
+          competitor: "Humata, Linear-style UX"
+        },
+        {
+          id: "F12", track: "multidoc", effort: "M", impact: 4, wave: "Core Moat", mistralOnly: true,
+          x: 58, y: 65,
+          name: "Persistent Highlights, Margin Notes & Bookmarks",
+          summary: "Save color-coded highlights and personal notes pinned to (doc, page, quote), browse them in a Notes tab, jump back on click, or send saved notes into chat.",
+          why: "Converts Bookify from a disposable Q&A tab into a sticky reading home where users actually return before exams or deadlines.",
+          how: "Add highlight table (document_id, owner_id, page, chunk, quote, note, color) in Drizzle, reuse the selection bar from F3 with 'Save note', add a Notes tab in DocumentPanel, and allow 'Ask about my highlights'.",
+          files: ["apps/frontend/lib/db/schema/app.ts", "apps/frontend/components/document-panel.tsx", "apps/frontend/components/pdf-viewer.tsx"],
+          competitor: "Readwise Reader, Zotero, Anara"
+        },
+        {
+          id: "F13", track: "learning", effort: "M", impact: 4, wave: "Differentiator", mistralOnly: true,
+          x: 42, y: 74,
+          name: "Interactive Flashcards (SM-2) + Anki Export",
+          summary: "Upgrade the static 3-question Quick Quiz into flip-cards with difficulty selector, lightweight SM-2 review scheduling, cited 'Explain why' links, and Anki CSV export.",
+          why: "Students are Bookify's core audience in PRODUCT.md. Active recall + spaced repetition creates daily habit loops that passive summaries never achieve.",
+          how: "Add flashcard table (front, back, citation_page, ease, interval_days, due_at), generate 10–15 cited cards on demand via Mistral JSON schema, build flip/rate controls (Again/Hard/Good/Easy) inside DocumentInsights, plus 1-click Anki .csv download.",
+          files: ["apps/backend/app/services/insights.py", "apps/frontend/lib/db/schema/app.ts", "apps/frontend/components/document-insights.tsx"],
+          competitor: "NotebookLM Flashcards, Anki"
+        },
+        {
+          id: "F14", track: "learning", effort: "L", impact: 5, wave: "Differentiator", mistralOnly: true,
+          x: 82, y: 84,
+          name: "Audio Overviews & Read-Aloud (Mistral Voxtral TTS 3)",
+          summary: "Turn any document into a 2–5 min spoken briefing or two-host podcast discussion using Mistral chat + Voxtral Mini TTS 3 — with clickable chapter page jumps.",
+          why: "Audio Overviews drove NotebookLM's breakout adoption for commuters and auditory learners. Doing it via Voxtral keeps Bookify 100% Mistral-only (~$0.06 per 5-min episode).",
+          how: "Generate structured dialogue script JSON with page markers per turn; synthesize segments via Voxtral Mini TTS 3 ($13/1M chars), concatenate/store MP3 in R2/S3 (F18), and ship a compact docked player syncing active chapter with the PDF viewer.",
+          files: ["apps/backend/app/services/audio.py (new)", "apps/backend/app/routers/documents.py", "apps/frontend/components/audio-player.tsx (new)"],
+          competitor: "NotebookLM Audio Overviews"
+        },
+        {
+          id: "F15", track: "learning", effort: "M", impact: 4, wave: "Differentiator", mistralOnly: true,
+          x: 54, y: 60,
+          name: "Interactive Concept Mind Map & Timeline",
+          summary: "Extract key entities, relationships, or dated events into a clean interactive SVG node map or timeline — click any node to filter citations or ask a pre-filled question.",
+          why: "Dense whitepapers and history/law readings click far faster spatially than in a linear chat log.",
+          how: "On-demand backend endpoint returns typed nodes/edges JSON with page refs via Mistral Structured Outputs. Render deterministic hierarchical SVG tree (zero heavy graph runtime required) styled in Bookify's sharp 0px drafting palette.",
+          files: ["apps/backend/app/services/insights.py", "apps/frontend/components/concept-map.tsx (new)", "apps/frontend/components/document-panel.tsx"],
+          competitor: "NotebookLM Mind Maps & Timelines"
+        },
+        {
+          id: "F16", track: "scale", effort: "M", impact: 4, wave: "Core Moat", mistralOnly: true,
+          x: 66, y: 76,
+          name: "EPUB, PPTX, XLSX/CSV, arXiv, YouTube & Audio",
+          summary: "Close glaring format gaps: EPUB books, PPTX lecture slides, XLSX/CSV sheets, arXiv/DOI fetch, YouTube transcripts, and lecture MP3/WAV via Voxtral Transcribe 3.",
+          why: "An app called Bookify can't open EPUB books yet — and students constantly feed lecture slides, recorded talks ($0.0035/min via Voxtral!), and spreadsheets.",
+          how: "Extend loaders.py with python-pptx (slide_number metadata), openpyxl/csv (markdown tables), ebooklib/zip XML (chapter metadata), and Voxtral Mini Transcribe 3 for audio. Add arXiv PDF redirect + transcript handling in url_import.py.",
+          files: ["apps/backend/app/services/loaders.py", "apps/backend/app/services/url_import.py", "apps/frontend/lib/upload.ts", "apps/frontend/lib/workspace-types.ts"],
+          competitor: "NotebookLM, Readwise Reader"
+        },
+        {
+          id: "F17", track: "scale", effort: "S", impact: 3, wave: "Phase 5", mistralOnly: true,
+          x: 24, y: 50,
+          name: "Export Study Packs (MD/PDF/BibTeX) & Share Links",
+          summary: "Export chat threads, summaries, or highlights as clean Markdown/PDF/BibTeX, and create toggleable read-only /s/[token] links to share analyses with classmates or teammates.",
+          why: "Matches PLAN.md Phase 5.2 directly. Read-only shared answers with clickable proof become Bookify's lowest-cost organic growth loop.",
+          how: "Add shared_link table with random token, revocation toggle, and optional expiry. Render SSR read-only page preserving citation badges (read-only snippet view). Add client Markdown/print export buttons in ChatPanel & DocumentInsights.",
+          files: ["apps/frontend/lib/db/schema/app.ts", "apps/frontend/app/s/[token]/page.tsx (new)", "apps/frontend/components/chat-panel.tsx"],
+          competitor: "Perplexity, ChatPDF, Humata"
+        },
+        {
+          id: "F18", track: "scale", effort: "M", impact: 4, wave: "Phase 5", mistralOnly: false,
+          x: 68, y: 62,
+          name: "Cloudflare R2 / S3 Storage + Decoupled Index Worker",
+          summary: "Move raw uploads (and future audio MP3s) off local Railway disk to S3/R2 with presigned range URLs, persist source_kind in Neon, and move indexing out of FastAPI BackgroundTasks.",
+          why: "Local disk couples deployments to a single Railway volume and prevents horizontal scaling. Only non-Mistral dependency here (standard S3-compatible object store).",
+          how: "Introduce ObjectStore protocol (local FS for dev/tests, boto3 S3/R2 in prod). Return 302 or presigned Range URLs from /file route to cut proxy bandwidth. Add source_kind column to Drizzle document table so frontend never guesses from filename.",
+          files: ["apps/backend/app/services/documents.py:170,206,264", "apps/backend/app/routers/documents.py", "apps/frontend/lib/db/schema/app.ts:49", "apps/frontend/app/api/documents/[documentId]/file/route.ts"],
+          competitor: "Production SaaS foundation"
+        }
+      ];
+
+      const AUDIT_ITEMS = [
+        {
+          sev: "HIGH", cls: "", file: "apps/frontend/components/pdf-viewer.tsx:254-255",
+          title: "PDF text selection, search, links & highlights are disabled",
+          body: "PdfViewer passes renderTextLayer={false} and renderAnnotationLayer={false}, and only mounts one <Page> at a time. Users cannot copy a sentence, Ctrl+F inside a PDF, click internal links, or see highlighted evidence.",
+          fix: "F1 + F3 unlock all four in one tight PR."
+        },
+        {
+          sev: "HIGH", cls: "", file: "apps/backend/app/services/insights.py:17-18",
+          title: "Insights silently ignore everything past the first 12,000 characters",
+          body: "MAX_CHUNKS = 12 and MAX_SOURCE_CHARS = 12_000 cap the excerpt to roughly the opening 5–8 pages. Summaries, key points, action items, and quizzes on textbooks or long papers miss most of the document with no warning.",
+          fix: "F7 replaces truncation with map-reduce + cited page links."
+        },
+        {
+          sev: "HIGH", cls: "", file: "apps/backend/app/services/retrieval.py & store.py:226,585",
+          title: "BM25 is trapped inside top-32 dense candidates & HNSW lacks iterative_scan",
+          body: "Lexical BM25 only reranks what dense embeddings already returned. Exact error codes, clause numbers, or proper nouns missed semantically are never recovered. Filtered HNSW queries on global indexes also risk returning fewer than k rows once doc count grows.",
+          fix: "F5 adds true Postgres tsvector GIN + RRF + hnsw.iterative_scan."
+        },
+        {
+          sev: "MEDIUM", cls: "med", file: "apps/backend/app/services/ocr.py:49,112,127",
+          title: "OCR misses mixed PDFs and silently drops pages past OCR_MAX_PAGES=40",
+          body: "needs_ocr() checks the whole-document character average (< 100 * page_count), so 15 text pages + 5 scanned chart/appendix pages skip OCR completely. Long scanned books silently drop page 41+ without telling the user.",
+          fix: "F4 moves OCR detection per-page and surfaces truncation warnings."
+        },
+        {
+          sev: "MEDIUM", cls: "med", file: "apps/backend/app/services/chunking.py:188",
+          title: "Semantic chunking drops start_index metadata",
+          body: "Unlike recursive chunking (add_start_index=True), _split_semantic() omits start_index. Turning on RAG_CHUNK_STRATEGY=semantic silently disables jump-to-chunk highlighting in TextViewer for TXT/DOCX/MD/URL files.",
+          fix: "Compute char offsets when constructing semantic chunks (Wave 0)."
+        },
+        {
+          sev: "MEDIUM", cls: "med", file: "apps/frontend/lib/db/schema/app.ts:49,73 & hooks/use-chat.ts",
+          title: "Reloaded messages lose structured citation & source_kind metadata",
+          body: "The message table stores plain text only, forcing regex parsing of 'Sources:' footers after refresh. Meanwhile the Drizzle document table has no source_kind column, so workspace snapshots fall back to guessing from file extensions.",
+          fix: "Add citations JSONB on message (F2) and source_kind column on document (Wave 0 / F18)."
+        }
+      ];
+
+      const PILLARS = [
+        { name: "Citation & Proof Trust", now: 5.5, quick: 9.0, full: 9.5 },
+        { name: "Retrieval & Long-Doc Accuracy", now: 6.2, quick: 8.5, full: 9.3 },
+        { name: "Multi-Doc Research Power", now: 2.0, quick: 2.5, full: 9.2 },
+        { name: "Active Learning & Study", now: 3.5, quick: 5.5, full: 9.0 },
+        { name: "Source Format Breadth", now: 4.8, quick: 4.8, full: 8.8 },
+        { name: "Scale, Export & Sharing", now: 5.0, quick: 5.5, full: 8.8 }
+      ];
+
+      const COMPETITORS = [
+        ["Split viewer + click citation", "yes", "yes", "yes", "yes", "yes", "yes", "yes"],
+        ["Selectable PDF + exact highlight", "no", "yes", "yes", "yes", "yes", "part", "part"],
+        ["Hover quote excerpt popover", "no", "yes", "yes", "yes", "part", "part", "no"],
+        ["Whole-doc cited insights", "part", "yes", "yes", "yes", "yes", "part", "part"],
+        ["Tables & LaTeX OCR parsing", "part", "yes", "yes", "yes", "yes", "part", "no"],
+        ["Global hybrid (vector + BM25)", "part", "yes", "yes", "yes", "part", "yes", "no"],
+        ["Multi-doc notebooks & compare", "no", "yes", "yes", "yes", "yes", "yes", "part"],
+        ["Folder-to-table matrix extract", "no", "yes", "no", "yes", "yes", "no", "no"],
+        ["Flashcards / SM-2 quiz / tutor", "part", "yes", "yes", "part", "no", "no", "no"],
+        ["Audio Overviews (podcast)", "no", "yes", "yes", "no", "no", "no", "no"],
+        ["Concept mind map / timeline", "no", "yes", "yes", "no", "no", "no", "no"],
+        ["EPUB / PPTX / Audio / YouTube", "no", "yes", "part", "part", "no", "no", "no"],
+        ["Persistent highlights & notes", "no", "yes", "part", "yes", "yes", "no", "no"],
+        ["Read-only share links + export", "no", "yes", "yes", "yes", "part", "yes", "part"]
+      ];
+
+      // State
+      const state = {
+        track: "all",
+        effort: "all",
+        wave: "all",
+        query: "",
+        openIds: new Set(["F1", "F2", "F5"]),
+        pickedIds: new Set(["F1", "F2", "F5"])
+      };
+
+      // Tab logic
+      const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+      const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
+
+      function activateTab(name) {
+        tabBtns.forEach((btn) => {
+          btn.setAttribute("aria-selected", btn.dataset.tab === name ? "true" : "false");
+        });
+        tabPanels.forEach((panel) => {
+          panel.classList.toggle("active", panel.id === "tab-" + name);
+        });
+      }
+
+      tabBtns.forEach((btn, idx) => {
+        btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight") {
+            const next = tabBtns[(idx + 1) % tabBtns.length];
+            next.focus();
+            activateTab(next.dataset.tab);
+          } else if (e.key === "ArrowLeft") {
+            const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+            prev.focus();
+            activateTab(prev.dataset.tab);
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-goto-tab]").forEach((el) => {
+        el.addEventListener("click", () => activateTab(el.dataset.gotoTab));
+      });
+
+      // Render Matrix SVG (Impact x Effort)
+      function renderMatrix() {
+        const svg = document.getElementById("matrix-svg");
+        const W = 680, H = 290;
+        const pad = { l: 54, r: 22, t: 22, b: 42 };
+        const iw = W - pad.l - pad.r;
+        const ih = H - pad.t - pad.b;
+
+        const mapX = (v) => pad.l + (v / 100) * iw;
+        const mapY = (v) => pad.t + ih - ((v - 42) / 58) * ih;
+
+        let out = "";
+        // Subtle quadrant wash (Quick Wins top-left)
+        const midX = mapX(38);
+        const midY = mapY(70);
+        out += `<rect x="${pad.l}" y="${pad.t}" width="${midX - pad.l}" height="${midY - pad.t}" fill="var(--accent-surface, rgba(37,99,235,0.07))" />`;
+        out += `<rect x="${midX}" y="${pad.t}" width="${W - pad.r - midX}" height="${midY - pad.t}" fill="var(--secondary, rgba(148,163,184,0.07))" />`;
+
+        // Axes frame
+        out += `<rect x="${pad.l}" y="${pad.t}" width="${iw}" height="${ih}" fill="none" stroke="var(--border, #CBD5E1)" stroke-width="1" />`;
+        out += `<line x1="${midX}" y1="${pad.t}" x2="${midX}" y2="${pad.t + ih}" stroke="var(--border, #CBD5E1)" stroke-dasharray="4 4" />`;
+        out += `<line x1="${pad.l}" y1="${midY}" x2="${pad.l + iw}" y2="${midY}" stroke="var(--border, #CBD5E1)" stroke-dasharray="4 4" />`;
+
+        // Quadrant labels
+        out += `<text x="${pad.l + 8}" y="${pad.t + 15}" font-size="9.5" font-weight="700" fill="var(--primary, #2563EB)" font-family="var(--font-mono, monospace)">QUICK WINS (DO FIRST)</text>`;
+        out += `<text x="${midX + 8}" y="${pad.t + 15}" font-size="9.5" font-weight="700" fill="var(--muted-foreground, #64748B)" font-family="var(--font-mono, monospace)">MAJOR BETS / MOATS</text>`;
+        out += `<text x="${pad.l + 8}" y="${pad.t + ih - 8}" font-size="9" fill="var(--muted-foreground, #64748B)" font-family="var(--font-mono, monospace)">FILL-INS</text>`;
+        out += `<text x="${midX + 8}" y="${pad.t + ih - 8}" font-size="9" fill="var(--muted-foreground, #64748B)" font-family="var(--font-mono, monospace)">DEFER / PHASE 5</text>`;
+
+        // Axis ticks
+        out += `<text x="${mapX(18)}" y="${H - 22}" text-anchor="middle" font-size="10" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">S (1–3 days)</text>`;
+        out += `<text x="${mapX(55)}" y="${H - 22}" text-anchor="middle" font-size="10" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">M (1–2 weeks)</text>`;
+        out += `<text x="${mapX(86)}" y="${H - 22}" text-anchor="middle" font-size="10" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">L (3+ weeks)</text>`;
+        out += `<text x="${pad.l + iw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--foreground, #0F172A)" font-family="var(--font-mono, monospace)">IMPLEMENTATION EFFORT &rarr;</text>`;
+
+        out += `<text x="16" y="${pad.t + ih / 2}" transform="rotate(-90 16 ${pad.t + ih / 2})" text-anchor="middle" font-size="10" font-weight="700" fill="var(--foreground, #0F172A)" font-family="var(--font-mono, monospace)">USER IMPACT &rarr;</text>`;
+        out += `<text x="${pad.l - 8}" y="${mapY(95) + 4}" text-anchor="end" font-size="9.5" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">5/5</text>`;
+        out += `<text x="${pad.l - 8}" y="${mapY(72) + 4}" text-anchor="end" font-size="9.5" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">4/5</text>`;
+        out += `<text x="${pad.l - 8}" y="${mapY(50) + 4}" text-anchor="end" font-size="9.5" fill="var(--muted-foreground, #475569)" font-family="var(--font-mono, monospace)">3/5</text>`;
+
+        // Nodes
+        FEATURES.forEach((f) => {
+          const cx = mapX(f.x);
+          const cy = mapY(f.y);
+          const info = TRACK_INFO[f.track];
+          out += `<g class="dot-node" data-fid="${f.id}" tabindex="0" role="button" aria-label="${f.id}: ${f.name}">`;
+          out += `<circle class="outer" cx="${cx}" cy="${cy}" r="11" fill="${info.color}" stroke="var(--card, #FFFFFF)" stroke-width="1.5" />`;
+          out += `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${info.textColor}" font-family="var(--font-mono, monospace)">${f.id}</text>`;
+          out += `</g>`;
+        });
+
+        svg.innerHTML = out;
+
+        const readout = document.getElementById("matrix-readout");
+        svg.querySelectorAll(".dot-node").forEach((node) => {
+          const select = (jump) => {
+            const fid = node.dataset.fid;
+            const feat = FEATURES.find((x) => x.id === fid);
+            if (!feat) return;
+            svg.querySelectorAll(".dot-node").forEach((n) => n.classList.remove("active"));
+            node.classList.add("active");
+            readout.innerHTML = `
+              <div style="min-width:0; flex:1;">
+                <span class="fid">${feat.id}</span> <strong>${feat.name}</strong>
+                <span class="badge" style="margin-left:4px;">Effort ${feat.effort}</span>
+                <span class="badge badge-primary" style="margin-left:2px;">${feat.wave}</span>
+                <div class="sub" style="margin-top:2px;">${feat.summary}</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="jump-to-feat">Open card &rarr;</button>
+            `;
+            document.getElementById("jump-to-feat").addEventListener("click", () => {
+              jumpToFeature(fid);
+            });
+            if (jump) jumpToFeature(fid);
+          };
+          node.addEventListener("mouseenter", () => select(false));
+          node.addEventListener("click", () => select(true));
+          node.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              select(true);
+            }
+          });
+        });
+      }
+
+      function jumpToFeature(fid) {
+        state.track = "all";
+        state.effort = "all";
+        state.wave = "all";
+        state.query = "";
+        document.getElementById("feature-search").value = "";
+        document.getElementById("effort-filter").value = "all";
+        document.getElementById("wave-filter").value = "all";
+        document.querySelectorAll("#track-chips .chip-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", b.dataset.track === "all" ? "true" : "false");
+        });
+        state.openIds.add(fid);
+        renderFeatures();
+        activateTab("features");
+        requestAnimationFrame(() => {
+          const card = document.querySelector(`[data-card-id="${fid}"]`);
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+
+      // Render Capability Pillar Bars
+      function renderPillars() {
+        const container = document.getElementById("pillar-bars");
+        container.innerHTML = PILLARS.map((p) => `
+          <div class="bar-row">
+            <div class="bar-label-line">
+              <span style="font-weight:600;">${p.name}</span>
+              <span class="mono" style="font-size:10.5px; color:var(--muted-foreground, #475569);">
+                ${p.now} &rarr; <span style="color:var(--primary, #2563EB); font-weight:700;">${p.quick}</span> &rarr; <span style="color:var(--chart-2, #0D9488); font-weight:700;">${p.full}</span>/10
+              </span>
+            </div>
+            <div class="bar-track" aria-label="${p.name}: ${p.now} today, ${p.quick} quick wins, ${p.full} full roadmap">
+              <div class="bar-fill" style="width:${p.full * 10}%; background:var(--chart-2, #0D9488); opacity:0.6;"></div>
+              <div class="bar-fill" style="width:${p.quick * 10}%; background:var(--primary, #2563EB);"></div>
+              <div class="bar-fill" style="width:${p.now * 10}%; background:var(--muted-foreground, #64748B);"></div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Render Feature Explorer
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function renderFeatures() {
+        const list = document.getElementById("feature-list");
+        const q = state.query.trim().toLowerCase();
+
+        const filtered = FEATURES.filter((f) => {
+          if (state.track !== "all" && f.track !== state.track) return false;
+          if (state.effort !== "all" && f.effort !== state.effort) return false;
+          if (state.wave !== "all" && f.wave !== state.wave) return false;
+          if (q) {
+            const hay = `${f.id} ${f.name} ${f.summary} ${f.why} ${f.how} ${f.files.join(" ")} ${f.competitor}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="empty-msg">No features match those filters. Clear the search or switch back to <strong>All</strong>.</div>`;
+        } else {
+          list.innerHTML = filtered.map((f) => {
+            const open = state.openIds.has(f.id);
+            const picked = state.pickedIds.has(f.id);
+            const dots = [1, 2, 3, 4, 5].map((i) => `<span class="impact-dot ${i <= f.impact ? "on" : ""}"></span>`).join("");
+            const waveClass = f.wave === "Quick Win" ? "badge-primary" : f.wave === "Differentiator" ? "badge-success" : f.wave === "Phase 5" ? "badge-warn" : "badge-info";
+
+            return `
+              <article class="feature-card ${open ? "open" : ""} ${picked ? "selected" : ""}" data-track="${f.track}" data-card-id="${f.id}">
+                <div class="feature-head">
+                  <div class="feature-top">
+                    <label class="pick-wrap" title="Add ${f.id} to build queue">
+                      <input type="checkbox" class="pick-check" data-pick="${f.id}" ${picked ? "checked" : ""} aria-label="Select ${f.id} ${escapeHtml(f.name)}" />
+                    </label>
+                    <div class="feature-title-block">
+                      <div class="feature-id-title">
+                        <span class="fid">${f.id}</span>
+                        <span class="feature-name">${escapeHtml(f.name)}</span>
+                      </div>
+                      <p class="feature-summary">${escapeHtml(f.summary)}</p>
+                    </div>
+                  </div>
+                  <div class="feature-meta-row">
+                    <div class="meta-tags">
+                      <span class="badge ${waveClass}">${escapeHtml(f.wave)}</span>
+                      <span class="badge">Effort ${f.effort}</span>
+                      <span class="badge" title="Impact ${f.impact} out of 5">Impact ${f.impact}/5 <span class="impact-dots">${dots}</span></span>
+                      <span class="badge">${TRACK_INFO[f.track].label}</span>
+                      ${f.mistralOnly ? `<span class="badge">Mistral-only</span>` : `<span class="badge badge-warn">Adds R2/S3</span>`}
+                    </div>
+                    <button type="button" class="card-toggle" data-toggle="${f.id}" aria-expanded="${open}">${open ? "Hide details" : "Inspect"}</button>
+                  </div>
+                </div>
+                <div class="feature-body">
+                  <div class="detail-grid">
+                    <div>
+                      <div class="detail-label">Why Users Actually Care</div>
+                      <p class="detail-text">${escapeHtml(f.why)}</p>
+                    </div>
+                    <div>
+                      <div class="detail-label">How to Implement in Bookify</div>
+                      <p class="detail-text">${escapeHtml(f.how)}</p>
+                    </div>
+                  </div>
+                  <div class="detail-grid">
+                    <div>
+                      <div class="detail-label">Exact Codebase Touchpoints</div>
+                      <div>${f.files.map((fp) => `<span class="code-ref">${escapeHtml(fp)}</span>`).join("")}</div>
+                    </div>
+                    <div>
+                      <div class="detail-label">Market Validation</div>
+                      <p class="detail-text">${escapeHtml(f.competitor)}</p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join("");
+        }
+
+        // Bind card events
+        list.querySelectorAll("[data-toggle]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.toggle;
+            if (state.openIds.has(id)) state.openIds.delete(id);
+            else state.openIds.add(id);
+            renderFeatures();
+          });
+        });
+
+        list.querySelectorAll("[data-pick]").forEach((chk) => {
+          chk.addEventListener("change", () => {
+            const id = chk.dataset.pick;
+            if (chk.checked) state.pickedIds.add(id);
+            else state.pickedIds.delete(id);
+            updateTray();
+          });
+        });
+
+        updateTray();
+      }
+
+      function updateTray() {
+        const picked = FEATURES.filter((f) => state.pickedIds.has(f.id));
+        const counts = { S: 0, M: 0, L: 0 };
+        picked.forEach((f) => counts[f.effort]++);
+        document.getElementById("pick-count").textContent =
+          `${picked.length} feature${picked.length === 1 ? "" : "s"} selected (${counts.S}S · ${counts.M}M · ${counts.L}L)`;
+        document.getElementById("pick-hint").textContent = picked.length
+          ? picked.map((f) => f.id).join(", ") + " — copy spec to start implementing."
+          : "Check the boxes on any features you want to prioritize, then copy the spec back to chat.";
+      }
+
+      // Render Competitor Matrix
+      function symCell(v) {
+        if (v === "yes") return `<span class="sym-yes" title="Strong">&#10003;</span>`;
+        if (v === "part") return `<span class="sym-part" title="Partial">&#9680;</span>`;
+        return `<span class="sym-no" title="Missing">&mdash;</span>`;
+      }
+
+      function renderCompetitors() {
+        document.getElementById("competitor-rows").innerHTML = COMPETITORS.map((row) => `
+          <tr>
+            <td><strong>${escapeHtml(row[0])}</strong></td>
+            <td class="center">${symCell(row[1])}</td>
+            <td class="center col-bookify">${symCell(row[2])}</td>
+            <td class="center">${symCell(row[3])}</td>
+            <td class="center">${symCell(row[4])}</td>
+            <td class="center">${symCell(row[5])}</td>
+            <td class="center">${symCell(row[6])}</td>
+            <td class="center">${symCell(row[7])}</td>
+          </tr>
+        `).join("");
+      }
+
+      // Render Code Audit
+      function renderAudit() {
+        document.getElementById("audit-list").innerHTML = AUDIT_ITEMS.map((item) => `
+          <article class="audit-card ${item.cls}">
+            <div class="audit-head">
+              <span class="badge ${item.sev === "HIGH" ? "badge-danger" : "badge-warn"}">${item.sev}</span>
+              <span class="code-ref">${escapeHtml(item.file)}</span>
+            </div>
+            <h3 style="margin-top:2px;">${escapeHtml(item.title)}</h3>
+            <p class="detail-text">${escapeHtml(item.body)}</p>
+            <div class="mono" style="font-size:10.5px; color:var(--primary, #2563EB); margin-top:2px;">&rarr; ${escapeHtml(item.fix)}</div>
+          </article>
+        `).join("");
+      }
+
+      // Filter listeners
+      document.getElementById("feature-search").addEventListener("input", (e) => {
+        state.query = e.target.value;
+        renderFeatures();
+      });
+      document.getElementById("effort-filter").addEventListener("change", (e) => {
+        state.effort = e.target.value;
+        renderFeatures();
+      });
+      document.getElementById("wave-filter").addEventListener("change", (e) => {
+        state.wave = e.target.value;
+        renderFeatures();
+      });
+      document.querySelectorAll("#track-chips .chip-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.track = btn.dataset.track;
+          document.querySelectorAll("#track-chips .chip-btn").forEach((b) => {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          renderFeatures();
+        });
+      });
+
+      // Pick Tray actions
+      document.getElementById("select-quick-wins").addEventListener("click", () => {
+        state.pickedIds = new Set(FEATURES.filter((f) => f.effort === "S").map((f) => f.id));
+        renderFeatures();
+      });
+      document.getElementById("clear-picks").addEventListener("click", () => {
+        state.pickedIds.clear();
+        document.getElementById("export-drawer").classList.remove("open");
+        renderFeatures();
+      });
+      document.getElementById("close-export").addEventListener("click", () => {
+        document.getElementById("export-drawer").classList.remove("open");
+      });
+      document.getElementById("export-picks").addEventListener("click", async () => {
+        const picked = FEATURES.filter((f) => state.pickedIds.has(f.id));
+        const text = picked.length
+          ? [
+              "Implement these Bookify features in order:",
+              "",
+              ...picked.map((f) => `- **${f.id}: ${f.name}** (Effort ${f.effort}, Impact ${f.impact}/5, ${f.wave})\n  Touchpoints: ${f.files.join(", ")}\n  Goal: ${f.summary}`)
+            ].join("\n")
+          : "No features selected yet. Check one or more feature cards first.";
+        const drawer = document.getElementById("export-drawer");
+        const pre = document.getElementById("export-text");
+        const status = document.getElementById("export-status");
+        pre.textContent = text;
+        drawer.classList.add("open");
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = "Copied markdown spec to clipboard";
+        } catch {
+          status.textContent = "Markdown spec ready (select & copy below)";
+        }
+      });
+
+      // Initial render
+      renderMatrix();
+      renderPillars();
+      renderFeatures();
+      renderCompetitors();
+      renderAudit();
+    })();
+  </script>
+</body>
+</html>
