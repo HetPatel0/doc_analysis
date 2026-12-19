@@ -50,7 +50,15 @@ export default function PdfChatShell() {
     documentId: string | null;
     page: number;
     chunk: number | null;
-  }>({ documentId: null, page: 1, chunk: null });
+    highlightText: string | null;
+    highlightNonce: number;
+  }>({
+    documentId: null,
+    page: 1,
+    chunk: null,
+    highlightText: null,
+    highlightNonce: 0,
+  });
   const [panelTab, setPanelTab] = useState<"document" | "insights">("document");
   const [mobileTab, setMobileTab] = useState<"chat" | "document">("chat");
 
@@ -139,17 +147,38 @@ export default function PdfChatShell() {
   const viewerPage = viewer.documentId === activeDocumentId ? viewer.page : 1;
   const viewerChunk =
     viewer.documentId === activeDocumentId ? viewer.chunk : null;
+  const viewerHighlightText =
+    viewer.documentId === activeDocumentId ? viewer.highlightText : null;
+  const viewerHighlightNonce =
+    viewer.documentId === activeDocumentId ? viewer.highlightNonce : 0;
 
   function setViewerPage(page: number) {
-    setViewer({ documentId: activeDocumentId, page, chunk: null });
+    setViewer({
+      documentId: activeDocumentId,
+      page,
+      chunk: null,
+      highlightText: null,
+      highlightNonce: 0,
+    });
+  }
+
+  function clampViewerPage(page: number) {
+    setViewer((current) =>
+      current.documentId === activeDocumentId ? { ...current, page } : current
+    );
   }
 
   function handleCitationClick(citation: Citation) {
-    setViewer({
+    setViewer((current) => ({
       documentId: activeDocumentId,
       page: citation.page ?? 1,
       chunk: citation.chunk ?? null,
-    });
+      highlightText: citation.snippet?.trim() || null,
+      highlightNonce:
+        current.documentId === activeDocumentId
+          ? current.highlightNonce + 1
+          : 1,
+    }));
     setPanelTab("document");
     setMobileTab("document");
   }
@@ -457,7 +486,10 @@ export default function PdfChatShell() {
                 isLoading={workspace.isWorkspaceLoading}
                 page={viewerPage}
                 onPageChange={setViewerPage}
+                onClampPage={clampViewerPage}
                 chunk={viewerChunk}
+                highlightText={viewerHighlightText}
+                highlightNonce={viewerHighlightNonce}
                 activeTab={panelTab}
                 onTabChange={setPanelTab}
                 isDeleting={Boolean(

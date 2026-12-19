@@ -160,10 +160,17 @@ export function ChatMessage({
         : null;
 
     if ((page || chunk) && onCitationClick) {
+      const matched = citations.find(
+        (item) =>
+          (page !== null ? item.page === page : true) &&
+          (chunk !== null ? item.chunk === chunk : true) &&
+          Boolean(item.snippet)
+      );
       const citation: Citation = {
         label: page ? `p. ${page}` : `chunk ${chunk}`,
         page,
         chunk,
+        ...(matched?.snippet ? { snippet: matched.snippet } : {}),
       };
 
       return (

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | `planned` |
+| **Status** | `done` |
 | **Track** | Trust & Citations |
 | **Wave** | Wave 1 (Quick Win) |
 | **Effort** | S (1–3 days) |
@@ -55,13 +55,15 @@ Users across Reddit and Hacker News consistently complain about "black-box PDF v
 - `apps/frontend/lib/citations.ts`
 
 ## Acceptance Criteria
-- [ ] Users can select and copy text directly from any digital PDF in `PdfViewer`.
-- [ ] Internal PDF links and external annotations are clickable (`target="_blank"` + `rel="noreferrer"`).
-- [ ] Clicking a citation chip scrolls to the page AND highlights matching excerpt text when a snippet is provided.
-- [ ] In-PDF search navigates matches across pages with tabular `X / Y` counts and works in light & dark mode.
-- [ ] Keyboard navigation works without firing while typing in the chat composer or URL dialog.
-- [ ] Scanned PDFs degrade gracefully to page-level jump.
-- [ ] `npx tsc --noEmit`, `npm run lint`, `npm run build`, and Playwright workspace E2E pass.
+- [x] Users can select and copy text directly from any digital PDF in `PdfViewer`.
+- [x] Internal PDF links and external annotations are clickable (`target="_blank"` + `rel="noreferrer"`).
+- [x] Clicking a citation chip scrolls to the page AND highlights matching excerpt text when a snippet is provided (with Drafting Blue frame pulse fallback until `F02` populates snippets).
+- [x] In-PDF search navigates matches across pages with tabular `X / Y` counts and works in light & dark mode.
+- [x] Keyboard navigation works without firing while typing in the chat composer or URL dialog.
+- [x] Scanned PDFs degrade gracefully to page-level jump.
+- [x] `npx tsc --noEmit`, `npm run lint`, `npm run build`, and Playwright workspace E2E pass.
+
+> **Follow-up:** Optional continuous scroll mode (`Single page` / `Scroll` with `IntersectionObserver`) was intentionally deferred to a separate follow-up PR (`F01b`) to keep this change focused and low-risk.
 
 ## Cost & Risk Notes
 - **$0 extra API cost** — runs 100% client-side with the existing `pdfjs-dist` worker.

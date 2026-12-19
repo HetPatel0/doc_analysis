@@ -1,18 +1,40 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Document, Page, pdfjs, type DocumentProps } from "react-pdf";
 import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { Document, Page, pdfjs, type DocumentProps } from "react-pdf";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
+import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ExternalLink,
   LoaderCircle,
   Minus,
   Plus,
+  Search,
+  X,
 } from "lucide-react";
 
 import { ScrollArea } from "@/components/scroll-area";
 import { invalidatePdfCache, loadPdfData } from "@/lib/pdf-cache";
+import {
+  MAX_TOTAL_MATCHES,
+  highlightPdfTextLayer,
+  scrollHighlightIntoViewport,
+  searchPdfDocument,
+  sharedPdfTextCache,
+  type PdfSearchMatch,
+} from "@/lib/pdf-highlight";
+import { cn } from "@/lib/utils";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -21,6 +43,14 @@ type PdfViewerProps = {
   fileUrl: string;
   page: number;
   onPageChange: (page: number) => void;
+  /** Called when load clamps an out-of-range page without clearing citation state. */
+  onClampPage?: (page: number) => void;
+  /** Optional excerpt to highlight on the active page (pairs with F02). */
+  highlightText?: string | null;
+  /** Incremented on each citation click so re-clicks replay scroll/pulse. */
+  highlightNonce?: number;
+  /** False when hidden by another panel tab (e.g. Insights). */
+  isActive?: boolean;
 };
 
 const MIN_ZOOM = 0.6;
@@ -29,24 +59,55 @@ const ZOOM_STEP = 0.2;
 const PAGE_GUTTER = 40; // px-5 on both sides
 const MAX_PAGE_WIDTH = 980;
 const DEFAULT_ASPECT = 1.294; // A4-ish fallback while the document loads.
+const SEARCH_DEBOUNCE_MS = 120;
+const CITATION_PULSE_MS = 1400;
 
 type PdfDocument = Parameters<
   NonNullable<DocumentProps["onLoadSuccess"]>
 >[0];
+
+function isEditableOrDialogTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return Boolean(
+    target.closest(
+      'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="tablist"]'
+    )
+  );
+}
 
 export function PdfViewer({
   documentId,
   fileUrl,
   page,
   onPageChange,
+  onClampPage,
+  highlightText = null,
+  highlightNonce = 0,
+  isActive = true,
 }: PdfViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const pageFrameRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const pdfDocRef = useRef<PdfDocument | null>(null);
+  const searchRunRef = useRef(0);
+  const pendingScrollRef = useRef<"search" | "citation" | null>(null);
+  const lastHandledNonceRef = useRef(0);
+  const pulseStartTimerRef = useRef<number | null>(null);
+  const pulseClearTimerRef = useRef<number | null>(null);
+  const onPageChangeRef = useRef(onPageChange);
+  const pageRef = useRef(page);
+  const numPagesRef = useRef(0);
+
   const [baseWidth, setBaseWidth] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const [numPages, setNumPages] = useState(0);
   const [aspect, setAspect] = useState(DEFAULT_ASPECT);
   const [renderedToken, setRenderedToken] = useState<string | null>(null);
+  const [textLayerVersion, setTextLayerVersion] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedPdf, setLoadedPdf] = useState<{
@@ -54,13 +115,154 @@ export function PdfViewer({
     data: ArrayBuffer;
   } | null>(null);
 
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchState, setSearchState] = useState<{
+    query: string;
+    matches: PdfSearchMatch[];
+    searching: boolean;
+    activeIndex: number;
+  }>({
+    query: "",
+    matches: [],
+    searching: false,
+    activeIndex: 0,
+  });
+  const [pulseNonce, setPulseNonce] = useState<number | null>(null);
+
+  const renderToken = `${fileUrl}-${reloadKey}`;
+  const renderTokenRef = useRef(renderToken);
+
+  // Clamp internally as well as in callers so citations pointing past the last
+  // page (e.g. hallucinated page numbers or short scanned PDFs) still render
+  // the nearest valid page and pulse/highlight instead of stalling blank.
+  const effectivePage =
+    numPages > 0 ? Math.min(Math.max(1, page), numPages) : Math.max(1, page);
+
+  useEffect(() => {
+    onPageChangeRef.current = onPageChange;
+    pageRef.current = effectivePage;
+    numPagesRef.current = numPages;
+    renderTokenRef.current = renderToken;
+  }, [effectivePage, numPages, onPageChange, renderToken]);
+
+  // Stable callbacks prevent react-pdf's TextLayer useLayoutEffect from tearing
+  // down and re-rendering the text layer (which would wipe highlight <mark>s).
+  const handleTextLayerComplete = useCallback(() => {
+    setTextLayerVersion((current) => current + 1);
+  }, []);
+
+  const handlePageRenderSuccess = useCallback(() => {
+    setRenderedToken(renderTokenRef.current);
+  }, []);
+
   // The skeleton state is derived from the identity of the render we are
   // waiting for, instead of being reset from an effect. Changing the document
   // or retrying produces a new token, so the skeleton returns without a
   // setState-in-effect cascade.
-  const renderToken = `${fileUrl}-${reloadKey}`;
   const pdfData = loadedPdf?.token === renderToken ? loadedPdf.data : null;
   const pageReady = renderedToken === renderToken;
+
+  const trimmedQuery = searchQuery.trim();
+  const activeMatches =
+    isSearchOpen && trimmedQuery && searchState.query === trimmedQuery
+      ? searchState.matches
+      : [];
+  const isSearching =
+    isSearchOpen && trimmedQuery
+      ? searchState.query !== trimmedQuery || searchState.searching
+      : false;
+  const clampedActiveIndex =
+    activeMatches.length > 0
+      ? Math.min(searchState.activeIndex, activeMatches.length - 1)
+      : 0;
+  const activeMatch = activeMatches[clampedActiveIndex] ?? null;
+  const activeIndexInPage =
+    activeMatch && activeMatch.page === effectivePage
+      ? activeMatch.indexInPage
+      : null;
+
+  function clampPage(nextPage: number) {
+    if (!numPages) {
+      return Math.max(1, nextPage);
+    }
+
+    return Math.min(Math.max(1, nextPage), numPages);
+  }
+
+  function handlePageInput(raw: string) {
+    const parsed = Number.parseInt(raw, 10);
+
+    if (Number.isFinite(parsed)) {
+      onPageChange(clampPage(parsed));
+    }
+  }
+
+  function adjustZoom(delta: number) {
+    setZoom((current) =>
+      Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, Number((current + delta).toFixed(2)))
+      )
+    );
+  }
+
+  function openSearch() {
+    setIsSearchOpen(true);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+  }
+
+  function closeSearch() {
+    searchRunRef.current += 1;
+    pendingScrollRef.current = null;
+    setIsSearchOpen(false);
+    setSearchQuery("");
+    setSearchState({ query: "", matches: [], searching: false, activeIndex: 0 });
+    frameRef.current?.focus({ preventScroll: true });
+  }
+
+  function handleSearchChange(next: string) {
+    setSearchQuery(next);
+    if (!next.trim()) {
+      searchRunRef.current += 1;
+      pendingScrollRef.current = null;
+      setSearchState({
+        query: "",
+        matches: [],
+        searching: false,
+        activeIndex: 0,
+      });
+    }
+  }
+
+  function stepSearchMatch(delta: 1 | -1) {
+    if (activeMatches.length === 0) {
+      return;
+    }
+
+    const nextIndex =
+      (clampedActiveIndex + delta + activeMatches.length) % activeMatches.length;
+    const nextMatch = activeMatches[nextIndex];
+    pendingScrollRef.current = "search";
+    setSearchState((current) => ({ ...current, activeIndex: nextIndex }));
+
+    if (nextMatch && nextMatch.page !== effectivePage) {
+      onPageChange(clampPage(nextMatch.page));
+    }
+  }
+
+  function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      stepSearchMatch(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeSearch();
+    }
+  }
 
   // Fetch/read the bytes from the session cache. Returning to a previously
   // opened document resolves from memory instead of re-downloading and
@@ -130,32 +332,230 @@ export function PdfViewer({
     };
   }, []);
 
-  function clampPage(nextPage: number) {
-    if (!numPages) {
-      return Math.max(1, nextPage);
+  // Incremental, cancellable in-PDF search powered by the already-parsed
+  // PDFDocumentProxy. Pages are extracted lazily and cached per document.
+  useEffect(() => {
+    if (!isSearchOpen || !trimmedQuery || !pdfDocRef.current || numPages === 0) {
+      return;
     }
 
-    return Math.min(Math.max(1, nextPage), numPages);
-  }
+    const pdfDoc = pdfDocRef.current;
+    const runId = searchRunRef.current + 1;
+    searchRunRef.current = runId;
+    let jumpedForQuery = false;
 
-  function handlePageInput(raw: string) {
-    const parsed = Number.parseInt(raw, 10);
+    const timer = window.setTimeout(() => {
+      if (searchRunRef.current !== runId) {
+        return;
+      }
 
-    if (Number.isFinite(parsed)) {
-      onPageChange(clampPage(parsed));
+      setSearchState({
+        query: trimmedQuery,
+        matches: [],
+        searching: true,
+        activeIndex: 0,
+      });
+
+      void searchPdfDocument({
+        pdfDoc,
+        documentId,
+        query: trimmedQuery,
+        cache: sharedPdfTextCache,
+        isCancelled: () => searchRunRef.current !== runId,
+        onProgress: (matches, done) => {
+          if (searchRunRef.current !== runId) {
+            return;
+          }
+
+          setSearchState((current) => ({
+            query: trimmedQuery,
+            matches,
+            searching: !done,
+            activeIndex:
+              current.query === trimmedQuery && matches.length > 0
+                ? Math.min(current.activeIndex, matches.length - 1)
+                : 0,
+          }));
+
+          if (!jumpedForQuery && matches.length > 0) {
+            jumpedForQuery = true;
+            pendingScrollRef.current = "search";
+            const firstMatch = matches[0];
+            if (firstMatch.page !== pageRef.current) {
+              onPageChangeRef.current(
+                Math.min(Math.max(1, firstMatch.page), numPagesRef.current || firstMatch.page)
+              );
+            }
+          }
+        },
+      });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (searchRunRef.current === runId) {
+        searchRunRef.current += 1;
+      }
+    };
+  }, [documentId, isSearchOpen, numPages, trimmedQuery]);
+
+  useEffect(() => {
+    return () => {
+      if (pulseStartTimerRef.current !== null) {
+        window.clearTimeout(pulseStartTimerRef.current);
+      }
+      if (pulseClearTimerRef.current !== null) {
+        window.clearTimeout(pulseClearTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Apply search + citation highlights directly onto the rendered `.textLayer`.
+  // Checks `data-page-number` on the rendered `.react-pdf__Page` so page jumps
+  // never evaluate against the outgoing page's stale text layer, and re-runs
+  // on every text-layer completion (zoom, resize, page change).
+  useEffect(() => {
+    const isNewCitation =
+      highlightNonce > 0 && highlightNonce !== lastHandledNonceRef.current;
+
+    if (isNewCitation) {
+      pendingScrollRef.current = "citation";
     }
-  }
 
-  function adjustZoom(delta: number) {
-    setZoom((current) =>
-      Math.min(
-        MAX_ZOOM,
-        Math.max(MIN_ZOOM, Number((current + delta).toFixed(2)))
-      )
-    );
-  }
+    const layer = pageFrameRef.current?.querySelector<HTMLElement>(".textLayer");
+    const pageElement = layer?.closest<HTMLElement>("[data-page-number]");
+    const renderedPage = pageElement
+      ? Number.parseInt(pageElement.dataset.pageNumber ?? "", 10)
+      : NaN;
+
+    if (!layer || renderedPage !== effectivePage) {
+      return;
+    }
+
+    const activeQuery = isSearchOpen && trimmedQuery ? trimmedQuery : null;
+    const { target, citationMatched } = highlightPdfTextLayer(layer, {
+      query: activeQuery,
+      activeIndexInPage,
+      citationText: highlightText,
+    });
+
+    if (isNewCitation) {
+      lastHandledNonceRef.current = highlightNonce;
+      if (!citationMatched) {
+        const nonce = highlightNonce;
+        if (pulseStartTimerRef.current !== null) {
+          window.clearTimeout(pulseStartTimerRef.current);
+        }
+        if (pulseClearTimerRef.current !== null) {
+          window.clearTimeout(pulseClearTimerRef.current);
+        }
+        pulseStartTimerRef.current = window.setTimeout(() => {
+          pulseStartTimerRef.current = null;
+          setPulseNonce(nonce);
+          pulseClearTimerRef.current = window.setTimeout(() => {
+            pulseClearTimerRef.current = null;
+            setPulseNonce((current) => (current === nonce ? null : current));
+          }, CITATION_PULSE_MS);
+        }, 0);
+      }
+    }
+
+    const pending = pendingScrollRef.current;
+    if (
+      target &&
+      ((pending === "search" && activeIndexInPage !== null) ||
+        (pending === "citation" && citationMatched))
+    ) {
+      pendingScrollRef.current = null;
+      scrollHighlightIntoViewport(viewportRef.current, target);
+    }
+  }, [
+    activeIndexInPage,
+    effectivePage,
+    highlightNonce,
+    highlightText,
+    isSearchOpen,
+    textLayerVersion,
+    trimmedQuery,
+  ]);
+
+  // Scoped keyboard shortcuts: Ctrl/Cmd+F only when focus is inside the PDF
+  // pane (never hijacks browser find in the chat stream); ArrowLeft/ArrowRight
+  // for page navigation when visible and not typing in an input/dialog.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const frame = frameRef.current;
+      if (!isActive || !frame || frame.getClientRects().length === 0) {
+        return;
+      }
+
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "f"
+      ) {
+        const focusedInside =
+          frame.contains(document.activeElement) ||
+          (event.target instanceof Node && frame.contains(event.target));
+        if (focusedInside) {
+          event.preventDefault();
+          setIsSearchOpen(true);
+          requestAnimationFrame(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          });
+        }
+        return;
+      }
+
+      if (
+        event.key === "Escape" &&
+        isSearchOpen &&
+        event.target instanceof Node &&
+        frame.contains(event.target)
+      ) {
+        event.preventDefault();
+        searchRunRef.current += 1;
+        pendingScrollRef.current = null;
+        setIsSearchOpen(false);
+        setSearchQuery("");
+        setSearchState({ query: "", matches: [], searching: false, activeIndex: 0 });
+        frame.focus({ preventScroll: true });
+        return;
+      }
+
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        isEditableOrDialogTarget(event.target) ||
+        document.querySelector('[role="dialog"]')
+      ) {
+        return;
+      }
+
+      const total = numPagesRef.current;
+      if (total <= 1) {
+        return;
+      }
+
+      if (event.key === "ArrowLeft" && pageRef.current > 1) {
+        event.preventDefault();
+        onPageChangeRef.current(pageRef.current - 1);
+      } else if (event.key === "ArrowRight" && pageRef.current < total) {
+        event.preventDefault();
+        onPageChangeRef.current(pageRef.current + 1);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isActive, isSearchOpen]);
 
   async function handleLoadSuccess(pdf: PdfDocument) {
+    pdfDocRef.current = pdf;
     setNumPages(pdf.numPages);
     setLoadError(null);
 
@@ -171,17 +571,32 @@ export function PdfViewer({
     }
 
     if (page > pdf.numPages) {
-      onPageChange(pdf.numPages);
+      if (onClampPage) {
+        onClampPage(pdf.numPages);
+      } else {
+        onPageChange(pdf.numPages);
+      }
     }
   }
 
   const pageWidth = Math.round((baseWidth ?? 0) * zoom);
   const pageHeight = Math.round(pageWidth * aspect);
+  const showCitationPulse = pulseNonce !== null && pulseNonce === highlightNonce;
+  const searchCountLabel = !trimmedQuery
+    ? ""
+    : isSearching && activeMatches.length === 0
+      ? "…"
+      : activeMatches.length === 0
+        ? "0 / 0"
+        : `${clampedActiveIndex + 1} / ${activeMatches.length}${
+            activeMatches.length >= MAX_TOTAL_MATCHES ? "+" : ""
+          }`;
 
   return (
     <div
       ref={frameRef}
-      className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col"
+      tabIndex={-1}
+      className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col outline-none"
     >
       {loadError ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
@@ -192,7 +607,9 @@ export function PdfViewer({
           <button
             type="button"
             onClick={() => {
+              pdfDocRef.current = null;
               invalidatePdfCache(documentId);
+              sharedPdfTextCache.invalidate(documentId);
               setLoadError(null);
               setReloadKey((current) => current + 1);
             }}
@@ -212,9 +629,11 @@ export function PdfViewer({
           ) : (
             <div className="flex justify-center px-5 py-6">
               <div
+                ref={pageFrameRef}
                 className="relative shrink-0"
                 style={{ width: pageWidth, minHeight: pageHeight }}
                 data-pdf-page-frame
+                data-citation-pulse={showCitationPulse ? "true" : undefined}
               >
                 {/*
                  * The skeleton sits on top of the page until the canvas has
@@ -237,10 +656,19 @@ export function PdfViewer({
                     key={`${fileUrl}-${reloadKey}`}
                     file={pdfData}
                     suspense={false}
+                    externalLinkTarget="_blank"
+                    externalLinkRel="noopener noreferrer"
+                    onItemClick={({ pageNumber }) => {
+                      if (pageNumber) {
+                        onPageChange(clampPage(pageNumber));
+                      }
+                    }}
                     onLoadSuccess={handleLoadSuccess}
                     onLoadError={(error) => {
+                      pdfDocRef.current = null;
                       setRenderedToken(null);
                       invalidatePdfCache(documentId);
+                      sharedPdfTextCache.invalidate(documentId);
                       setLoadError(error.message);
                     }}
                     loading={<span />}
@@ -248,12 +676,14 @@ export function PdfViewer({
                     className="block"
                   >
                     <Page
-                      pageNumber={page}
+                      pageNumber={effectivePage}
                       width={pageWidth}
                       suspense={false}
-                      renderTextLayer={false}
-                      renderAnnotationLayer={false}
-                      onRenderSuccess={() => setRenderedToken(renderToken)}
+                      renderTextLayer={true}
+                      renderAnnotationLayer={true}
+                      onRenderSuccess={handlePageRenderSuccess}
+                      onRenderTextLayerSuccess={handleTextLayerComplete}
+                      onRenderTextLayerError={handleTextLayerComplete}
                       className="block border border-border bg-white"
                     />
                   </Document>
@@ -264,12 +694,71 @@ export function PdfViewer({
         </ScrollArea>
       )}
 
+      {isSearchOpen ? (
+        <div
+          role="search"
+          aria-label="Search inside PDF"
+          className="flex h-9 shrink-0 items-center gap-1 border-t border-border bg-card px-2.5"
+        >
+          <Search className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Find in PDF…"
+            aria-label="Search text in PDF"
+            className="h-7 min-w-0 flex-1 bg-transparent px-1 text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
+          />
+
+          {searchCountLabel ? (
+            <span
+              aria-live="polite"
+              data-pdf-search-count
+              className="shrink-0 px-1 font-mono text-[10px] tabular-nums text-muted-foreground"
+            >
+              {searchCountLabel}
+            </span>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => stepSearchMatch(-1)}
+            disabled={activeMatches.length === 0}
+            aria-label="Previous match"
+            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronUp className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepSearchMatch(1)}
+            disabled={activeMatches.length === 0}
+            aria-label="Next match"
+            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronDown className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={closeSearch}
+            aria-label="Close search"
+            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-3">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={() => onPageChange(clampPage(page - 1))}
-            disabled={page <= 1}
+            onClick={() => onPageChange(clampPage(effectivePage - 1))}
+            disabled={effectivePage <= 1}
             aria-label="Previous page"
             className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
@@ -281,7 +770,7 @@ export function PdfViewer({
               type="number"
               min={1}
               max={numPages || undefined}
-              value={page}
+              value={effectivePage}
               onChange={(event) => handlePageInput(event.target.value)}
               aria-label="Page number"
               className="h-7 w-9 bg-transparent text-center text-[12px] tabular-nums text-foreground [appearance:textfield] hover:bg-foreground/[0.06] focus:bg-foreground/[0.06] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -291,8 +780,8 @@ export function PdfViewer({
 
           <button
             type="button"
-            onClick={() => onPageChange(clampPage(page + 1))}
-            disabled={!numPages || page >= numPages}
+            onClick={() => onPageChange(clampPage(effectivePage + 1))}
+            disabled={!numPages || effectivePage >= numPages}
             aria-label="Next page"
             className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
@@ -301,6 +790,21 @@ export function PdfViewer({
         </div>
 
         <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => (isSearchOpen ? closeSearch() : openSearch())}
+            aria-label="Find in PDF"
+            aria-pressed={isSearchOpen}
+            className={cn(
+              "mr-0.5 flex size-7 items-center justify-center transition-colors",
+              isSearchOpen
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            )}
+          >
+            <Search className="size-3.5" />
+          </button>
+
           <button
             type="button"
             onClick={() => adjustZoom(-ZOOM_STEP)}

@@ -11,6 +11,8 @@ export type Citation = {
   label: string;
   page: number | null;
   chunk?: number | null;
+  /** Optional excerpt for in-PDF passage highlighting (populated by F02 or callers). */
+  snippet?: string | null;
 };
 
 export type QuizQuestion = {
