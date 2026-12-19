@@ -221,3 +221,110 @@
     display: none;
   }
 }
+
+/*
+ * Unlayered overrides for react-pdf's TextLayer.css and AnnotationLayer.css.
+ * Kept unlayered and higher-specificity so Drafting Vellum rules (0px corners,
+ * no shadows, Drafting Blue evidence highlights) always beat the lazy-loaded
+ * PDF stylesheet regardless of chunk load order.
+ */
+.react-pdf__Page .textLayer {
+  color-scheme: only light;
+}
+
+.react-pdf__Page .textLayer ::selection {
+  background: rgba(37, 99, 235, 0.24);
+}
+
+.react-pdf__Page .textLayer mark[data-pdf-hit] {
+  display: inline;
+  position: static;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  color: transparent;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Tinted against the white PDF paper surface in both light and dark modes. */
+.react-pdf__Page .textLayer mark[data-pdf-hit="search"] {
+  background-color: rgba(100, 116, 139, 0.24);
+}
+
+.react-pdf__Page .textLayer mark[data-pdf-hit="search-active"] {
+  background-color: rgba(37, 99, 235, 0.28);
+  outline: 1px solid rgba(37, 99, 235, 0.8);
+}
+
+.react-pdf__Page .textLayer mark[data-pdf-hit="citation"] {
+  background-color: rgba(37, 99, 235, 0.22);
+  outline: 1px solid rgba(37, 99, 235, 0.65);
+}
+
+.react-pdf__Page .textLayer .highlight {
+  --highlight-bg-color: rgba(100, 116, 139, 0.24);
+  --highlight-selected-bg-color: rgba(37, 99, 235, 0.28);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.react-pdf__Page .textLayer .highlight.begin,
+.react-pdf__Page .textLayer .highlight.end {
+  border-radius: 0;
+}
+
+.react-pdf__Page .annotationLayer :is(.linkAnnotation, .buttonWidgetAnnotation.pushButton) > a:hover {
+  opacity: 1;
+  background: rgba(37, 99, 235, 0.14);
+  outline: 1px solid rgba(37, 99, 235, 0.55);
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.react-pdf__Page .annotationLayer :is(.linkAnnotation, .buttonWidgetAnnotation.pushButton) > a:focus-visible {
+  background: rgba(37, 99, 235, 0.14);
+  outline: 2px solid #2563EB;
+  outline-offset: 0;
+}
+
+.react-pdf__Page .annotationLayer .popup {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.react-pdf__Page .annotationLayer .popupContent {
+  border-top-color: var(--border);
+}
+
+@keyframes pdf-citation-pulse {
+  0% {
+    outline: 2px solid rgba(37, 99, 235, 0.9);
+    outline-offset: 2px;
+  }
+  100% {
+    outline: 2px solid rgba(37, 99, 235, 0);
+    outline-offset: 2px;
+  }
+}
+
+[data-pdf-page-frame][data-citation-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  animation: pdf-citation-pulse 1.4s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pdf-page-frame][data-citation-pulse="true"]::after {
+    animation: none;
+    outline: 2px solid rgba(37, 99, 235, 0.65);
+    outline-offset: 2px;
+  }
+}

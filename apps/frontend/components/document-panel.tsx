@@ -68,8 +68,13 @@ type DocumentPanelProps = {
   isLoading?: boolean;
   page: number;
   onPageChange: (page: number) => void;
+  onClampPage?: (page: number) => void;
   /** 1-based text chunk, used by the plain-text viewer for citations. */
   chunk: number | null;
+  /** Optional excerpt highlighted inside the PDF text layer (pairs with F02). */
+  highlightText?: string | null;
+  /** Incremented per citation click so repeated clicks replay scroll/pulse. */
+  highlightNonce?: number;
   activeTab?: "document" | "insights";
   onTabChange?: (tab: "document" | "insights") => void;
   isDeleting?: boolean;
@@ -83,7 +88,10 @@ export function DocumentPanel({
   isLoading = false,
   page,
   onPageChange,
+  onClampPage,
   chunk,
+  highlightText = null,
+  highlightNonce = 0,
   activeTab,
   onTabChange,
   isDeleting = false,
@@ -262,6 +270,10 @@ export function DocumentPanel({
               fileUrl={`/api/documents/${document.documentId}/file`}
               page={page}
               onPageChange={onPageChange}
+              onClampPage={onClampPage}
+              highlightText={highlightText}
+              highlightNonce={highlightNonce}
+              isActive={tab === "document"}
             />
           ) : (
             <TextViewer
