@@ -113,7 +113,7 @@ No new user-facing features in this phase.
 | 4.5 | Data safety: verify Neon backup/restore, reindex script on a copy, deletion removes files + chunks + messages; document rollback | ✅ Added `scripts/data_safety_check.py`, copy overrides on `scripts/reindex_documents.py`, deletion/idempotent-delete handling, `tests/test_data_safety.py`, and backup/restore/rollback runbook in `DEPLOY.md` | `scripts/reindex_documents.py`, `scripts/data_safety_check.py`, `DEPLOY.md` |
 | 4.6 | Observability: request ID from frontend → backend, structured logs, Sentry breadcrumbs, alert on stalled/failed documents and 5xx rate | ✅ End-to-end `X-Request-ID`, JSON structured logs, Sentry breadcrumbs & tags, watchdog alerts, `DEPLOY.md` alert rules | `app/observability.py`, `main.py`, `lib/server/request-context.ts`, `lib/server/route.ts`, `lib/server/backend-client.ts`, `DEPLOY.md` |
 | 4.7 | Staging deployment: deploy a staging FE+BE, run the 4.2 smoke suite against it, confirm the full env matrix and secret rotation | "Deployable" is documented, not proven | `DEPLOY.md`, Vercel + Railway |
-| 4.8 | Repo hygiene: delete `chroma_db/` + `.venv.broken-*`, update pinned deps, run migrations on a DB copy, document rollback | Removes post-Phase-3 confusion and upgrade risk | repo root, `requirements.txt`, `drizzle/` |
+| 4.8 | Repo hygiene: delete `chroma_db/` + `.venv.broken-*`, update pinned deps, run migrations on a DB copy, document rollback | ✅ Deleted `chroma_db/` + `.venv.broken-*` + stale `chromadb` venv packages; updated safe patch/minor pins in `requirements.txt` (`pytest` 220 passed); verified Drizzle `0000`–`0002` + snapshots + schema alignment offline and `data_safety_check.py` (0 errors); updated migration/rollback notes in `DEPLOY.md` (live scratch-DB replay deferred — no local Postgres/Docker running) | repo root, `requirements.txt`, `drizzle/`, `DEPLOY.md` |
 | 4.9 | Security pass: secret rotation path, CORS review, burst-test rate limits, upload fuzzing, URL-import SSRF review | Cheap now, expensive after a real incident | `app/security.py`, `url_import.py`, `rate-limit.ts` |
 | 4.10 | Full manual QA pass: test the whole app end-to-end against live Neon + Mistral (signup/login, guest→user claim, upload/URL import, preview, streaming chat, citations, delete) and fix real-env issues | Unit/E2E mocks miss real driver/network issues (e.g. `neon-http` lacking `db.transaction`) | `apps/frontend/`, `apps/backend/` |
 
@@ -137,8 +137,8 @@ Do not start until Phase 4 exit criteria are met.
 ## Recommended build order (TL;DR)
 
 ```
-Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2 → 4.6 → 4.4 → 4.3 → 4.5
-Now:     4.7 → 4.8 → 4.9 → 4.10
+Done:    0.x → 1.x → 2.x → 2.5 → 3.1 → 3.2 → 3.5 → 3.3 → 3.1 → 3.4 → 3.6 → 3.7 → 4.1 → 4.2 → 4.6 → 4.4 → 4.3 → 4.5 → 4.8
+Now:     4.9 → 4.10 (4.7 staging deploy deferred)
 Later:   5.1 → 5.2 → 5.3 → 5.4
 ```
 

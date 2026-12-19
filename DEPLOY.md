@@ -142,8 +142,12 @@ Drizzle migrations live in `apps/frontend/drizzle/` (`0000`–`0002`). Apply wit
 
 ```bash
 cd apps/frontend
-npm run db:push
+bun run db:push   # or: npm run db:push
 ```
+
+To dry-run migrations before production, point `DATABASE_URL` at a scratch
+Postgres database or temporary Neon branch (never the primary branch) and run
+`bun run db:push` followed by `data_safety_check.py`.
 
 They are additive: `usage_subject.active_document_id`, the `message` table, and
 the workspace tables. Run this before deploying a build that expects them.
@@ -236,8 +240,10 @@ messages.
 ### Rollback
 
 1. **Frontend (Vercel):** promote the previous deployment (instant rollback).
-   Drizzle migrations in this repo are additive, so no DB change is needed to
-   run the previous build.
+   Drizzle migrations in this repo (`0000`–`0002`) are additive, so no DB
+   down-migration is needed to run the previous build. If a future migration
+   alters or drops existing columns/tables, roll back via a Neon branch restore
+   (step 3) rather than ad-hoc down SQL.
 2. **Backend (Railway):** redeploy the previous deployment. The `/data` volume
    (uploads) survives redeploys and is shared by both versions; keep a single
    replica as documented above.
