@@ -138,7 +138,7 @@ indexed like any other document. Railway therefore needs outbound HTTPS. Set
 
 ## Database (Neon)
 
-Drizzle migrations live in `apps/frontend/drizzle/` (`0000`–`0002`). Apply with:
+Drizzle migrations live in `apps/frontend/drizzle/` (`0000`–`0003`). Apply with:
 
 ```bash
 cd apps/frontend
@@ -149,8 +149,9 @@ To dry-run migrations before production, point `DATABASE_URL` at a scratch
 Postgres database or temporary Neon branch (never the primary branch) and run
 `bun run db:push` followed by `data_safety_check.py`.
 
-They are additive: `usage_subject.active_document_id`, the `message` table, and
-the workspace tables. Run this before deploying a build that expects them.
+They are additive: `usage_subject.active_document_id`, the `message` table,
+`message.citations`, and `document.source_kind`. Run this before deploying a
+build that expects them.
 
 The backend's own tables are not Drizzle-managed: `app/services/store.py`
 creates `document_index`, `document_chunk`, the `vector` extension and its HNSW
@@ -240,7 +241,7 @@ messages.
 ### Rollback
 
 1. **Frontend (Vercel):** promote the previous deployment (instant rollback).
-   Drizzle migrations in this repo (`0000`–`0002`) are additive, so no DB
+   Drizzle migrations in this repo (`0000`–`0003`) are additive, so no DB
    down-migration is needed to run the previous build. If a future migration
    alters or drops existing columns/tables, roll back via a Neon branch restore
    (step 3) rather than ad-hoc down SQL.

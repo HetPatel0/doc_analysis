@@ -43,8 +43,9 @@
   2. `_mistral_pages` and `_tesseract_pages` silently slice/cap at `settings.ocr_max_pages` (default `40`) without surfacing a truncation flag in `DocumentStatusResponse`.
 - **Fix:** Move OCR detection per-page, record `ocr_truncated` / `pages_ocr_skipped`, and add layout-aware `mistral-ocr-4-1` mode for complex tables and LaTeX equations (`F04`).
 
-### 5. Semantic chunking drops `start_index` metadata (MEDIUM)
-- **Where:** `apps/backend/app/services/chunking.py:188`
+### 5. Semantic chunking drops `start_index` metadata (MEDIUM) — resolved
+- **Where:** `apps/backend/app/services/chunking.py`
+- **Status:** Fixed. Semantic chunks now record `start_index` offsets against the page/document text (including recursive hard-splits inside a semantic group), verified by `tests/test_chunking.py`.
 - **Finding:** Recursive chunking passes `add_start_index=True`, which `TextViewer` relies on to split segments and scroll/highlight cited chunks. `_split_page_semantically()` returns `Document` objects without `start_index`.
 - **Impact:** Enabling `RAG_CHUNK_STRATEGY=semantic` silently breaks jump-to-chunk highlighting for TXT, DOCX, MD, and URL documents.
 - **Fix:** Compute exact character offset against the normalized page/document string when constructing semantic chunks (`Wave 0` / `F06`).
