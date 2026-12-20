@@ -58,8 +58,8 @@ Status convention: `planned` → `in-progress` → `done` (or `deferred`).
 ### Wave 0 — Stability & Prerequisite Fixes (~3–5 days)
 - Finish `PLAN.md` **Phase 4.9** (security pass: secret rotation, CORS, SSRF edge cases, rate-limit burst tests).
 - Finish `PLAN.md` **Phase 4.10** (live manual QA against real Neon + Mistral, including guest→user claim and SSE streaming).
-- Fix `start_index` omission in semantic chunking (`chunking.py:188`) — prerequisite for `F06`.
-- Add `source_kind` column on Drizzle `document` table and `citations` JSONB on `message` — prerequisite for `F02` and `F18`.
+- Fix `start_index` omission in semantic chunking (`chunking.py:188`) — prerequisite for `F06`. ✅
+- Add `source_kind` column on Drizzle `document` table and `citations` JSONB on `message` — prerequisite for `F02` and `F18`. ✅ (`0003_roadmap_prerequisites`)
 
 ### Wave 1 — Trust & Retrieval Quick Wins (~1.5–2 weeks)
 - `F01`, `F02`, `F03`, `F05`, `F08`, `F07`.

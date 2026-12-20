@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from bisect import bisect_left
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -63,6 +64,66 @@ _PARAGRAPH_RE = re.compile(r"\n\s*\n")
 class _Sentence:
     text: str
     paragraph: int
+    start: int = 0
+
+
+def _collapse_whitespace(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _normalize_newlines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+@dataclass(frozen=True)
+class _CollapsedText:
+    """Whitespace-collapsed text with the source offset of every character.
+
+    Sentence splitting rewrites line-wraps and paragraph gaps as single
+    spaces. Collapsing both sides the same way lets us locate normalized
+    pieces back in the page/document text and recover exact ``start_index``
+    offsets for the text viewer.
+    """
+
+    text: str
+    offsets: tuple[int, ...]
+
+    @classmethod
+    def from_text(cls, text: str) -> _CollapsedText:
+        chars: list[str] = []
+        offsets: list[int] = []
+        for index, char in enumerate(text):
+            if char.isspace():
+                if chars and chars[-1] != " ":
+                    chars.append(" ")
+                    offsets.append(index)
+            else:
+                chars.append(char)
+                offsets.append(index)
+        if chars and chars[-1] == " ":
+            chars.pop()
+            offsets.pop()
+        return cls("".join(chars), tuple(offsets))
+
+    def position_at(self, offset: int) -> int:
+        """Collapsed index of the first character at or after ``offset``."""
+        return bisect_left(self.offsets, offset)
+
+    def locate(self, needle: str, cursor: int = 0) -> tuple[int, int] | None:
+        """Return ``(source_offset, next_cursor)`` for ``needle``."""
+        collapsed = _collapse_whitespace(needle)
+        if not collapsed or not self.offsets:
+            return None
+        position = self.text.find(collapsed, cursor)
+        if position == -1:
+            return None
+        return self.offsets[position], position + len(collapsed)
+
+    def offset_at(self, collapsed_position: int, fallback: int) -> int:
+        if not self.offsets:
+            return fallback
+        clamped = max(0, min(collapsed_position, len(self.offsets) - 1))
+        return self.offsets[clamped]
 
 
 @lru_cache(maxsize=1)
@@ -194,20 +255,34 @@ def _split_page_semantically(
     length_function: Callable[[str], int],
     embedding_model: Any,
 ) -> list[Document]:
+    source_text = _normalize_newlines(doc.page_content)
+    source_index = _CollapsedText.from_text(source_text)
     sentences = _sentences_for_page(doc.page_content)
     if len(sentences) < 3:
         text = _group_text(sentences)
         if not text:
             return []
-        metadata = dict(doc.metadata)
+        group_start = sentences[0].start if sentences else 0
         if length_function(text) <= chunk_size:
-            return [Document(page_content=text, metadata=metadata)]
-        return _split_recursive(
-            [Document(page_content=text, metadata=metadata)],
+            return [
+                Document(
+                    page_content=text,
+                    metadata={**doc.metadata, "start_index": group_start},
+                )
+            ]
+        chunks = _split_recursive(
+            [Document(page_content=text, metadata=dict(doc.metadata))],
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
             min_chunk_chars=min_chunk_chars,
         )
+        _apply_source_offsets(
+            chunks,
+            group_text=text,
+            group_start=group_start,
+            source_index=source_index,
+        )
+        return chunks
 
     vectors = embed_batched(
         [sentence.text for sentence in sentences],
@@ -230,32 +305,84 @@ def _split_page_semantically(
 
     chunks: list[Document] = []
     for start, end in groups:
-        text = _group_text(sentences[start : end + 1])
+        group = sentences[start : end + 1]
+        text = _group_text(group)
         if not text:
             continue
+        group_start = group[0].start
         metadata = dict(doc.metadata)
         if length_function(text) > chunk_size:
-            chunks.extend(
-                _split_recursive(
-                    [Document(page_content=text, metadata=metadata)],
-                    chunk_size=chunk_size,
-                    chunk_overlap=chunk_overlap,
-                    min_chunk_chars=0,
+            split = _split_recursive(
+                [Document(page_content=text, metadata=metadata)],
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+                min_chunk_chars=0,
+            )
+            _apply_source_offsets(
+                split,
+                group_text=text,
+                group_start=group_start,
+                source_index=source_index,
+            )
+            chunks.extend(split)
+        else:
+            chunks.append(
+                Document(
+                    page_content=text,
+                    metadata={**metadata, "start_index": group_start},
                 )
             )
-        else:
-            chunks.append(Document(page_content=text, metadata=metadata))
     return chunks
 
 
+def _apply_source_offsets(
+    chunks: Sequence[Document],
+    *,
+    group_text: str,
+    group_start: int,
+    source_index: _CollapsedText,
+) -> None:
+    """Rewrite ``start_index`` from group-relative to page/document offsets.
+
+    Recursive splitting reports offsets relative to the semantic group text it
+    received. Translate them back through the collapsed whitespace index so
+    text-viewer chunk highlighting lands on the right passage.
+    """
+    group_index = _CollapsedText.from_text(group_text)
+    group_position = source_index.position_at(group_start)
+
+    for chunk in chunks:
+        relative = chunk.metadata.get("start_index")
+        if isinstance(relative, int) and relative >= 0:
+            collapsed_position = group_index.position_at(relative)
+        else:
+            located = group_index.locate(chunk.page_content)
+            collapsed_position = (
+                group_index.position_at(located[0]) if located is not None else 0
+            )
+        chunk.metadata = {
+            **chunk.metadata,
+            "start_index": source_index.offset_at(
+                group_position + collapsed_position, group_start
+            ),
+        }
+
+
 def _sentences_for_page(text: str) -> list[_Sentence]:
-    """Split one page into sentences, keeping paragraph numbers for joins."""
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    """Split one page into sentences, keeping paragraph numbers and offsets."""
+    normalized = _normalize_newlines(text)
+    index = _CollapsedText.from_text(normalized)
     sentences: list[_Sentence] = []
+    cursor = 0
     for paragraph_index, paragraph in enumerate(_PARAGRAPH_RE.split(normalized)):
         for segment in _paragraph_segments(paragraph):
             for sentence_text in _split_sentences(segment):
-                sentences.append(_Sentence(sentence_text, paragraph_index))
+                located = index.locate(sentence_text, cursor)
+                if located is not None:
+                    start, cursor = located
+                else:
+                    start = index.offset_at(cursor, len(normalized))
+                sentences.append(_Sentence(sentence_text, paragraph_index, start))
     return sentences
 
 

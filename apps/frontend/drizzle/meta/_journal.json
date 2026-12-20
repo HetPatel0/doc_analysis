@@ -22,6 +22,13 @@
       "when": 1792236647506,
       "tag": "0002_broken_lizard",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797780516034,
+      "tag": "0003_roadmap_prerequisites",
+      "breakpoints": true
     }
   ]
 }
