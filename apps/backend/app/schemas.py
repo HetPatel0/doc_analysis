@@ -15,6 +15,8 @@ class Citation(BaseModel):
     label: str
     page: int | None = None
     chunk: int | None = None
+    snippet: str | None = None
+    source_document_id: str | None = None
 
 
 class ChatResponse(BaseModel):

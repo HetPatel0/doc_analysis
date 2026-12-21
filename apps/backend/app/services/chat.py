@@ -114,7 +114,11 @@ def retrieve_with_query(
             "top_k": len(docs),
         },
     )
-    return docs, formatting.build_citations(docs), retrieval_query
+    return (
+        docs,
+        formatting.build_citations(docs, query=retrieval_query),
+        retrieval_query,
+    )
 
 
 def prepare_chat(

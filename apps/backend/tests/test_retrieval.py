@@ -46,9 +46,40 @@ def test_build_citations_dedupes_and_keeps_page_and_chunk():
         ]
     )
     assert citations == [
-        {"label": "p. 3, chunk 5", "page": 3, "chunk": 5},
-        {"label": "p. 5, chunk 10", "page": 5, "chunk": 10},
+        {"label": "p. 3, chunk 5", "page": 3, "chunk": 5, "snippet": "a"},
+        {"label": "p. 5, chunk 10", "page": 5, "chunk": 10, "snippet": "c"},
     ]
+
+
+def test_build_citations_extracts_query_relevant_snippet_and_doc_id():
+    long_chunk = (
+        "Overview of the company history and regional offices across three continents. "
+        "Enterprise customers receive a 30-day refund window with no cancellation fee. "
+        "Additional terms apply to annual billing arrangements signed after January."
+    )
+    source = Document(
+        page_content=f"  {long_chunk}  \n\n  " + ("Filler detail. " * 20),
+        metadata={"page_number": 4, "chunk_index": 1, "document_id": "doc-123"},
+    )
+    citations = f.build_citations([source], query="what is the refund window?")
+    assert len(citations) == 1
+    citation = citations[0]
+    assert citation["source_document_id"] == "doc-123"
+    assert citation["snippet"] is not None
+    assert "30-day refund window" in citation["snippet"]
+    assert len(citation["snippet"]) <= f.SNIPPET_MAX_CHARS
+    assert "\n" not in citation["snippet"]
+
+
+def test_extract_snippet_truncates_and_handles_empty():
+    assert f.extract_snippet("   \n\t  ") is None
+    assert f.extract_snippet(None) is None
+
+    long_sentence = "word " * 120
+    snippet = f.extract_snippet(long_sentence, max_chars=320)
+    assert snippet is not None
+    assert len(snippet) <= 320
+    assert snippet.endswith("…")
 
 
 def test_format_history_keeps_only_recent_valid_turns():

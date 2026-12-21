@@ -232,6 +232,7 @@ export function ChatPanel({
               <ChatMessage
                 key={message.id}
                 message={message}
+                documentFileName={document?.fileName ?? null}
                 onRetry={onRetryMessage}
                 onCitationClick={onCitationClick}
               />

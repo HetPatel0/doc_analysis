@@ -5,6 +5,7 @@ import { Check, Copy, RotateCcw } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { CitationChip } from "@/components/citation-chip";
 import { splitSourceFooter } from "@/lib/citations";
 import { cn } from "@/lib/utils";
 import type { Citation } from "@/lib/workspace-types";
@@ -21,6 +22,7 @@ export type Message = {
 
 type ChatMessageProps = {
   message: Message;
+  documentFileName?: string | null;
   onRetry?: (prompt: string) => void;
   onCitationClick?: (citation: Citation) => void;
 };
@@ -114,8 +116,33 @@ function citationKey(citation: Citation, index: number) {
   return `${citation.label}-${citation.page ?? "none"}-${citation.chunk ?? "none"}-${index}`;
 }
 
+function matchCitation(
+  citations: Citation[],
+  page: number | null,
+  chunk: number | null
+): Citation | undefined {
+  return (
+    citations.find(
+      (item) =>
+        (page !== null ? item.page === page : true) &&
+        (chunk !== null ? item.chunk === chunk : true) &&
+        Boolean(item.snippet)
+    ) ??
+    (page !== null
+      ? citations.find((item) => item.page === page && Boolean(item.snippet))
+      : undefined) ??
+    citations.find(
+      (item) =>
+        (page !== null ? item.page === page : true) &&
+        (chunk !== null ? item.chunk === chunk : true)
+    ) ??
+    (page !== null ? citations.find((item) => item.page === page) : undefined)
+  );
+}
+
 export function ChatMessage({
   message,
+  documentFileName,
   onRetry,
   onCitationClick,
 }: ChatMessageProps) {
@@ -160,28 +187,25 @@ export function ChatMessage({
         : null;
 
     if ((page || chunk) && onCitationClick) {
-      const matched = citations.find(
-        (item) =>
-          (page !== null ? item.page === page : true) &&
-          (chunk !== null ? item.chunk === chunk : true) &&
-          Boolean(item.snippet)
-      );
+      const matched = matchCitation(citations, page, chunk);
       const citation: Citation = {
-        label: page ? `p. ${page}` : `chunk ${chunk}`,
-        page,
-        chunk,
+        label: matched?.label ?? (page ? `p. ${page}` : `chunk ${chunk}`),
+        page: page ?? matched?.page ?? null,
+        chunk: chunk ?? matched?.chunk ?? null,
         ...(matched?.snippet ? { snippet: matched.snippet } : {}),
+        ...(matched?.source_document_id
+          ? { source_document_id: matched.source_document_id }
+          : {}),
       };
 
       return (
-        <button
-          type="button"
-          onClick={() => onCitationClick(citation)}
-          title={page ? `Jump to page ${page}` : `Jump to chunk ${chunk}`}
-          className="mx-0.5 inline-flex items-center border border-primary/30 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
-        >
-          {page ? `p. ${page}` : `chunk ${chunk}`}
-        </button>
+        <CitationChip
+          citation={citation}
+          label={page ? `p. ${page}` : `chunk ${chunk}`}
+          documentFileName={documentFileName}
+          onClick={onCitationClick}
+          className="mx-0.5 inline-flex items-center border-primary/30"
+        />
       );
     }
 
@@ -285,19 +309,13 @@ export function ChatMessage({
           </span>
           {citations.map((citation, index) =>
             (citation.page || citation.chunk) && onCitationClick ? (
-              <button
+              <CitationChip
                 key={citationKey(citation, index)}
-                type="button"
-                onClick={() => onCitationClick(citation)}
-                title={
-                  citation.page
-                    ? `Jump to page ${citation.page}`
-                    : `Jump to chunk ${citation.chunk}`
-                }
-                className="border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
-              >
-                {pageLabel(citation)}
-              </button>
+                citation={citation}
+                label={pageLabel(citation)}
+                documentFileName={documentFileName}
+                onClick={onCitationClick}
+              />
             ) : (
               <span
                 key={citationKey(citation, index)}
