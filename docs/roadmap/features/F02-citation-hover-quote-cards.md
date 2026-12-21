@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | `planned` |
+| **Status** | `done` |
 | **Track** | Trust & Citations |
 | **Wave** | Wave 1 (Quick Win) |
 | **Effort** | S (1–3 days) |
@@ -67,12 +67,12 @@ Today, clicking `[p. 4]` jumps the viewer, and refreshing the page loses structu
 - `apps/frontend/components/chat-message.tsx`
 
 ## Acceptance Criteria
-- [ ] SSE `sources` payload includes a clean `snippet` (≤ 320 chars) for every citation.
-- [ ] Assistant messages persist `citations` JSONB in Neon Postgres; refreshing the browser preserves hover snippets and chunk numbers.
-- [ ] Hovering or focusing both inline `[p. X]` chips and footer source chips displays the excerpt card and works in light/dark mode.
-- [ ] Clicking "Jump & highlight" navigates the viewer and passes the snippet for highlighting (`F01`).
-- [ ] Legacy messages (`citations = null`) continue working cleanly.
-- [ ] Backend `pytest` + frontend `tsc`, `lint`, `build`, and Playwright E2E pass.
+- [x] SSE `sources` payload includes a clean `snippet` (≤ 320 chars) for every citation.
+- [x] Assistant messages persist `citations` JSONB in Neon Postgres; refreshing the browser preserves hover snippets and chunk numbers.
+- [x] Hovering or focusing both inline `[p. X]` chips and footer source chips displays the excerpt card and works in light/dark mode.
+- [x] Clicking "Jump & highlight" navigates the viewer and passes the snippet for highlighting (`F01`).
+- [x] Legacy messages (`citations = null`) continue working cleanly.
+- [x] Backend `pytest` + frontend `tsc`, `lint`, `build`, and Playwright E2E pass.
 
 ## Cost & Risk Notes
 - **$0 extra LLM cost** — snippet extraction runs deterministically on retrieved chunks already in memory.

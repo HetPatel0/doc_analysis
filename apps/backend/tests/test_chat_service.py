@@ -53,7 +53,14 @@ def test_retrieve_reranks_and_builds_citations(fake_store, monkeypatch):
 
     assert len(docs) == 1
     assert docs[0].metadata["page_number"] == 3
-    assert citations == [{"label": "p. 3, chunk 3", "page": 3, "chunk": 3}]
+    assert citations == [
+        {
+            "label": "p. 3, chunk 3",
+            "page": 3,
+            "chunk": 3,
+            "snippet": "The refund window is 14 days.",
+        }
+    ]
 
 
 def test_retrieve_fetches_a_similarity_candidate_pool(fake_store, monkeypatch):
@@ -135,7 +142,18 @@ def test_chat_stream_emits_sources_tokens_and_done(client, monkeypatch):
     monkeypatch.setattr(
         chat_service,
         "prepare_chat",
-        lambda request, **_: ("prompt", ["p. 1"], [{"label": "p. 1", "page": 1, "chunk": None}]),
+        lambda request, **_: (
+            "prompt",
+            ["p. 1"],
+            [
+                {
+                    "label": "p. 1",
+                    "page": 1,
+                    "chunk": None,
+                    "snippet": "Hello from page one.",
+                }
+            ],
+        ),
     )
     monkeypatch.setattr(chat_service.deps, "get_llm", lambda: FakeLLM())
 
@@ -154,6 +172,7 @@ def test_chat_stream_emits_sources_tokens_and_done(client, monkeypatch):
     assert events.count("token") >= 2
     payloads = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
     assert payloads[0]["citations"][0]["page"] == 1
+    assert payloads[0]["citations"][0]["snippet"] == "Hello from page one."
     assert "Sources: p. 1" in "".join(p["token"] for p in payloads if "token" in p)
 
 

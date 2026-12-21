@@ -15,7 +15,12 @@ import type { Citation, DocumentSummary } from "@/lib/workspace-types";
 type ErrorResponse = { detail?: string };
 
 type HistoryResponse = {
-  messages?: Array<{ id: string; role: "user" | "assistant"; content: string }>;
+  messages?: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    citations?: Citation[];
+  }>;
   detail?: string;
 };
 
@@ -171,11 +176,20 @@ export function useChat({
               typeof item.content === "string" &&
               item.content.trim()
           )
-          .map((item) => ({
-            id: item.id,
-            role: item.role,
-            content: item.content,
-          }));
+          .map((item) => {
+            const citations =
+              item.role === "assistant" &&
+              Array.isArray(item.citations) &&
+              item.citations.length > 0
+                ? item.citations
+                : undefined;
+            return {
+              id: item.id,
+              role: item.role,
+              content: item.content,
+              ...(citations ? { citations } : {}),
+            };
+          });
 
         const next =
           history.length > 0

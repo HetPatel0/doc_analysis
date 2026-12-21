@@ -1,6 +1,58 @@
 import type { Citation } from "@/lib/workspace-types";
 
 const SOURCE_LABEL = /p\.\s*\d+(?:\s*,\s*chunk\s*\d+)?|chunk\s*\d+|document/gi;
+const MAX_CITATIONS_PER_MESSAGE = 24;
+const MAX_SNIPPET_CHARS = 500;
+
+export function sanitizeCitations(raw: unknown): Citation[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const result: Citation[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const candidate = item as Record<string, unknown>;
+    const label =
+      typeof candidate.label === "string" ? candidate.label.trim() : "";
+    if (!label) {
+      continue;
+    }
+    const page =
+      typeof candidate.page === "number" && Number.isFinite(candidate.page)
+        ? candidate.page
+        : null;
+    const chunk =
+      typeof candidate.chunk === "number" && Number.isFinite(candidate.chunk)
+        ? candidate.chunk
+        : null;
+    const snippet =
+      typeof candidate.snippet === "string" && candidate.snippet.trim()
+        ? candidate.snippet.trim().slice(0, MAX_SNIPPET_CHARS)
+        : null;
+    const sourceDocId =
+      typeof candidate.source_document_id === "string" &&
+      candidate.source_document_id.trim()
+        ? candidate.source_document_id.trim()
+        : null;
+
+    const entry: Citation = { label, page, chunk };
+    if (snippet) {
+      entry.snippet = snippet;
+    }
+    if (sourceDocId) {
+      entry.source_document_id = sourceDocId;
+    }
+    result.push(entry);
+    if (result.length >= MAX_CITATIONS_PER_MESSAGE) {
+      break;
+    }
+  }
+
+  return result;
+}
 
 export function citationsFromSources(sources: string[]): Citation[] {
   const citations: Citation[] = [];

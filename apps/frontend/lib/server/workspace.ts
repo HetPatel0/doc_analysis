@@ -1,7 +1,13 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
+import { sanitizeCitations } from "@/lib/citations";
 import { db } from "@/lib/db";
-import { documents, messages, usageSubjects } from "@/lib/db/schema";
+import {
+  documents,
+  messages,
+  usageSubjects,
+  type CitationRecord,
+} from "@/lib/db/schema";
 import {
   buildWorkspaceState,
   toDocumentSummary,
@@ -53,6 +59,7 @@ export type StoredMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  citations: CitationRecord[];
   createdAt: string;
 };
 
@@ -335,6 +342,7 @@ export async function listMessagesForActor(
     id: row.id,
     role: row.role as "user" | "assistant",
     content: row.content,
+    citations: Array.isArray(row.citations) ? row.citations : [],
     createdAt: row.createdAt.toISOString(),
   }));
 }
@@ -343,7 +351,8 @@ export async function saveMessageForActor(
   actor: ActorContext,
   documentId: string,
   role: "user" | "assistant",
-  content: string
+  content: string,
+  citations?: unknown
 ): Promise<StoredMessage> {
   await assertDocumentOwnership(actor, documentId);
 
@@ -355,12 +364,16 @@ export async function saveMessageForActor(
     throw new BadRequestError("Message content is required.");
   }
 
+  const sanitizedCitations =
+    role === "assistant" ? sanitizeCitations(citations) : [];
+
   const [row] = await db
     .insert(messages)
     .values({
       documentId,
       role,
       content: trimmed.slice(0, MAX_MESSAGE_CHARS),
+      citations: sanitizedCitations.length > 0 ? sanitizedCitations : null,
     })
     .returning();
 
@@ -368,6 +381,7 @@ export async function saveMessageForActor(
     id: row.id,
     role: row.role as "user" | "assistant",
     content: row.content,
+    citations: Array.isArray(row.citations) ? row.citations : [],
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -429,12 +443,13 @@ export async function streamChatForActor(
       .where(eq(documents.documentId, documentId)),
   ]);
 
-  return teeAssistantStream(backendStream, async (content) => {
+  return teeAssistantStream(backendStream, async (content, citations) => {
     try {
       await db.insert(messages).values({
         documentId,
         role: "assistant",
         content,
+        citations: citations.length > 0 ? citations : null,
       });
     } catch (error) {
       console.error("Could not persist the assistant message.", error);

@@ -25,6 +25,7 @@ export const POST = withWorkspaceRoute<DocumentParams>(
     const body = (await request.json().catch(() => null)) as {
       role?: string;
       content?: string;
+      citations?: unknown;
     } | null;
 
     if (
@@ -42,7 +43,8 @@ export const POST = withWorkspaceRoute<DocumentParams>(
         actor,
         params.documentId,
         body.role,
-        body.content
+        body.content,
+        body.citations
       ),
     });
   }

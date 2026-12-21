@@ -11,8 +11,10 @@ export type Citation = {
   label: string;
   page: number | null;
   chunk?: number | null;
-  /** Optional excerpt for in-PDF passage highlighting (populated by F02 or callers). */
+  /** Supporting excerpt from the retrieved chunk for quote cards & PDF highlights (F01/F02). */
   snippet?: string | null;
+  /** Optional source document ID for future multi-document notebooks (F09). */
+  source_document_id?: string | null;
 };
 
 export type QuizQuestion = {
