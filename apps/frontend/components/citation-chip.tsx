@@ -84,6 +84,7 @@ export function CitationChip({
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerTypeRef = useRef<string>("mouse");
+  const suppressNextFocusOpenRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -204,6 +205,7 @@ export function CitationChip({
           cardRef.current?.contains(document.activeElement) ?? false;
         closeImmediately();
         if (focusedInsideCard) {
+          suppressNextFocusOpenRef.current = true;
           triggerRef.current?.focus();
         }
       }
@@ -243,6 +245,10 @@ export function CitationChip({
   }
 
   function handleTriggerFocus() {
+    if (suppressNextFocusOpenRef.current) {
+      suppressNextFocusOpenRef.current = false;
+      return;
+    }
     if (!snippet) {
       return;
     }
