@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | `planned` |
+| **Status** | `done` |
 | **Track** | Trust & Citations |
 | **Wave** | Wave 1 (Quick Win) |
 | **Effort** | S (1–2 days) |
@@ -51,11 +51,11 @@ Readers studying a dense paper or textbook don't want to highlight a confusing s
 - `apps/frontend/components/pdf-chat-shell.tsx`
 
 ## Acceptance Criteria
-- [ ] Selecting 8+ chars inside a PDF (post-`F01`) or text document reveals the `SelectionToolbar` clamped cleanly inside the viewport.
-- [ ] **Explain** sends a citation-tagged question and streams the answer; **Ask** attaches the passage chip to the composer without auto-sending.
-- [ ] **Copy + Cite** copies clean text with filename and page/chunk coordinate.
-- [ ] Mobile avoids colliding with native OS selection menus by docking the bar at the bottom.
-- [ ] Toolbar dismisses on `Escape`, scrolling, or clicking outside.
+- [x] Selecting 8+ chars inside a PDF (post-`F01`) or text document reveals the `SelectionToolbar` clamped cleanly inside the viewport.
+- [x] **Explain** sends a citation-tagged question and streams the answer; **Ask** attaches the passage chip to the composer without auto-sending.
+- [x] **Copy + Cite** copies clean text with filename and page/chunk coordinate.
+- [x] Mobile avoids colliding with native OS selection menus by docking the bar at the bottom.
+- [x] Toolbar dismisses on `Escape`, scrolling, or clicking outside.
 
 ## Cost & Risk Notes
 - **$0 infra cost**; pure client UX layered on existing `/chat/stream`.

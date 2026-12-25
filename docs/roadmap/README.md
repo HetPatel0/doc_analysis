@@ -32,7 +32,7 @@ The highest-ROI path is to:
 |---|---|---|---|---|---|---|---|
 | [F01](./features/F01-pdf-text-layer-search-highlight.md) | PDF Text Layer, Search & Citation Highlighting | Trust | Wave 1 | S | 5/5 | Yes | `done` |
 | [F02](./features/F02-citation-hover-quote-cards.md) | Citation Hover Quote Cards + Persistent Metadata | Trust | Wave 1 | S | 5/5 | Yes | `done` |
-| [F03](./features/F03-select-to-ask-bar.md) | Select-to-Ask Floating Action Bar | Trust | Wave 1 | S | 4/5 | Yes | `planned` |
+| [F03](./features/F03-select-to-ask-bar.md) | Select-to-Ask Floating Action Bar | Trust | Wave 1 | S | 4/5 | Yes | `done` |
 | [F04](./features/F04-mistral-ocr-4-1-layout-latex.md) | Mistral OCR 4.1 Per-Page + Tables, LaTeX & BBoxes | Trust | Wave 2 | M | 5/5 | Yes | `planned` |
 | [F05](./features/F05-global-hybrid-search-iterative-scan.md) | True Global Hybrid Search (`tsvector` + `iterative_scan`) | RAG | Wave 1 | S | 5/5 | Yes | `planned` |
 | [F06](./features/F06-contextual-retrieval-semantic-offsets.md) | Contextual Retrieval Prefixes + Semantic Offset Fix | RAG | Wave 2 | M | 4/5 | Yes | `planned` |
