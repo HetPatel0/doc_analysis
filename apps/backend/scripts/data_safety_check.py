@@ -284,7 +284,12 @@ def check_deleted_document(document_id: str, snapshot: Snapshot) -> list[Issue]:
     return issues
 
 
-def collect_snapshot(conn: Any, uploads_dir: Path) -> Snapshot:
+def collect_snapshot(
+    conn: Any,
+    uploads_dir: Path | None = None,
+    *,
+    upload_files: dict[str, list[str]] | None = None,
+) -> Snapshot:
     """Read the current state of every store using a psycopg connection."""
     cur = conn.cursor()
     cur.execute("select exists(select 1 from pg_extension where extname = 'vector')")
@@ -322,8 +327,15 @@ def collect_snapshot(conn: Any, uploads_dir: Path) -> Snapshot:
         cur.execute("select document_id, count(*) from message group by document_id")
         message_counts = {str(doc_id): int(count) for doc_id, count in cur.fetchall()}
 
+    resolved_uploads = (
+        upload_files
+        if upload_files is not None
+        else scan_upload_files(uploads_dir)
+        if uploads_dir is not None
+        else {}
+    )
     return Snapshot(
-        upload_files=scan_upload_files(uploads_dir),
+        upload_files=resolved_uploads,
         index_rows=index_rows,
         chunk_counts=chunk_counts,
         frontend_document_ids=frontend_document_ids,
@@ -438,27 +450,46 @@ def main(argv: list[str] | None = None) -> int:
             os.environ.setdefault(key, value)
 
     from app.config import settings
+    from app.services.object_storage import get_object_storage
 
     database_url = args.database_url or settings.database_url
-    uploads_dir = (
-        Path(args.uploads_dir).expanduser().resolve()
-        if args.uploads_dir
-        else settings.uploads_dir
-    )
     if not database_url:
         print("DATABASE_URL is not set.", file=sys.stderr)
         return 2
-    if not uploads_dir.is_dir():
-        print(
-            f"Uploads directory does not exist: {uploads_dir}",
-            file=sys.stderr,
+
+    use_s3 = not args.uploads_dir and settings.storage_backend == "s3"
+    uploads_dir: Path | None = None
+    upload_files: dict[str, list[str]] | None = None
+    if use_s3:
+        prefix = f"{settings.s3_prefix}/" if settings.s3_prefix else ""
+        uploads_label = f"s3://{settings.s3_bucket}/{prefix}uploads/"
+        if not args.json:
+            print(
+                f"Target: database={describe_database_url(database_url)} "
+                f"uploads={uploads_label}"
+            )
+        try:
+            upload_files = get_object_storage().list_uploads()
+        except Exception as exc:
+            print(f"Could not list S3 uploads: {exc}", file=sys.stderr)
+            return 2
+    else:
+        uploads_dir = (
+            Path(args.uploads_dir).expanduser().resolve()
+            if args.uploads_dir
+            else settings.uploads_dir
         )
-        return 2
-    if not args.json:
-        print(
-            f"Target: database={describe_database_url(database_url)} "
-            f"uploads={uploads_dir}"
-        )
+        if not uploads_dir.is_dir():
+            print(
+                f"Uploads directory does not exist: {uploads_dir}",
+                file=sys.stderr,
+            )
+            return 2
+        if not args.json:
+            print(
+                f"Target: database={describe_database_url(database_url)} "
+                f"uploads={uploads_dir}"
+            )
 
     try:
         import psycopg
@@ -466,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
         with psycopg.connect(
             database_url, prepare_threshold=None, connect_timeout=15
         ) as conn:
-            snapshot = collect_snapshot(conn, uploads_dir)
+            snapshot = collect_snapshot(conn, uploads_dir, upload_files=upload_files)
     except Exception as exc:
         print(f"Could not check database: {exc}", file=sys.stderr)
         return 2

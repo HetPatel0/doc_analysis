@@ -14,6 +14,10 @@ psycopg[binary]==3.3.10
 psycopg-pool==3.3.4
 pgvector==0.5.1
 
+# Object storage (S3-compatible: Supabase Storage, Cloudflare R2, AWS S3)
+
+boto3==1.45.8
+
 # Document loading (OCR fallback uses Mistral OCR or tesseract binaries)
 
 pypdf==6.21.4

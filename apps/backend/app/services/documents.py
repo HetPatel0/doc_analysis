@@ -5,6 +5,7 @@ import logging
 import shutil
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,7 @@ from app.services.errors import (
     PayloadTooLargeError,
     ValidationError,
 )
+from app.services.object_storage import ObjectStream, get_object_storage
 from app.services.primitives import embed_batched, ensure_utc
 from app.services.store import Store, get_store
 
@@ -92,7 +94,7 @@ def _clear_file_metadata_cache() -> None:
 class QueuedDocument:
     document_id: str
     file_name: str
-    upload_path: Path
+    upload_path: Path | str
     source_kind: str
     mime_type: str
     source_url: str | None = None
@@ -167,11 +169,50 @@ def write_document_status(
     _remember_file_metadata(active_store, document_id, file_name, resolved_mime_type)
 
 
+def find_uploaded_key(document_id: str) -> str | None:
+    return get_object_storage().find_key(document_id)
+
+
 def find_uploaded_file(document_id: str) -> Path | None:
-    for upload_path in settings.uploads_dir.glob(f"{document_id}-*"):
-        if upload_path.is_file():
-            return upload_path
-    return None
+    storage = get_object_storage()
+    if not storage.is_local:
+        return None
+    key = storage.find_key(document_id)
+    if key is None:
+        return None
+    return settings.uploads_dir / key
+
+
+def _resolve_upload_ref(document_id: str) -> Path | str | None:
+    storage = get_object_storage()
+    key = storage.find_key(document_id)
+    if key is None:
+        return None
+    return settings.uploads_dir / key if storage.is_local else key
+
+
+@contextmanager
+def _materialize_upload(upload_ref: Path | str) -> Iterator[Path]:
+    if isinstance(upload_ref, Path):
+        yield upload_ref
+    else:
+        with get_object_storage().materialize(upload_ref) as local_path:
+            yield local_path
+
+
+def _resolve_file_metadata(store: Store, document_id: str) -> tuple[str, str]:
+    cached = _cached_file_metadata(store, document_id)
+    if cached is None:
+        # Cache miss after a process restart: confirm the status row still
+        # exists and take the authoritative name/media type from it. Normal
+        # uploads populate the cache in write_document_status, so the hot path
+        # never reaches this branch.
+        status = read_document_status(document_id, store=store)
+        media_type = status.mime_type or loaders.mime_type_for(status.source_kind)
+        file_name = status.file_name
+        _remember_file_metadata(store, document_id, file_name, media_type)
+        return file_name, media_type
+    return cached
 
 
 def read_document_status(
@@ -207,24 +248,40 @@ def get_document_file(
     document_id: str, *, store: Store | None = None
 ) -> tuple[Path, str, str]:
     active_store = store or get_store()
-    upload_path = find_uploaded_file(document_id)
-    if upload_path is None:
+    storage = get_object_storage()
+    if not storage.is_local:
+        raise NotFoundError("Document file is stored in object storage.")
+    key = storage.find_key(document_id)
+    if key is None:
         raise NotFoundError("Document file not found.")
 
-    cached = _cached_file_metadata(active_store, document_id)
-    if cached is None:
-        # Cache miss after a process restart: confirm the status row still
-        # exists and take the authoritative name/media type from it. Normal
-        # uploads populate the cache in write_document_status, so the hot path
-        # never reaches this branch.
-        status = read_document_status(document_id, store=active_store)
-        media_type = status.mime_type or loaders.mime_type_for(status.source_kind)
-        file_name = status.file_name
-        _remember_file_metadata(active_store, document_id, file_name, media_type)
-    else:
-        file_name, media_type = cached
+    file_name, media_type = _resolve_file_metadata(active_store, document_id)
+    return settings.uploads_dir / key, media_type, file_name
 
-    return upload_path, media_type, file_name
+
+def get_document_file_stream(
+    document_id: str,
+    *,
+    range_header: str | None = None,
+    if_range_header: str | None = None,
+    store: Store | None = None,
+) -> tuple[ObjectStream, str, str]:
+    active_store = store or get_store()
+    storage = get_object_storage()
+    key = storage.find_key(document_id)
+    if key is None:
+        raise NotFoundError("Document file not found.")
+
+    # Verify status row / metadata before streaming so orphan objects return 404.
+    file_name, media_type = _resolve_file_metadata(active_store, document_id)
+    stream = storage.open_stream(
+        key,
+        range_header=range_header,
+        if_range_header=if_range_header,
+    )
+    if stream is None:
+        raise NotFoundError("Document file not found.")
+    return stream, media_type, file_name
 
 
 def get_document_text(
@@ -232,8 +289,9 @@ def get_document_text(
 ) -> tuple[str, str]:
     """Return normalized UTF-8 preview text for DOCX, TXT, MD, and URL docs."""
     status = read_document_status(document_id, store=store)
-    upload_path = find_uploaded_file(document_id)
-    if upload_path is None:
+    storage = get_object_storage()
+    upload_key = storage.find_key(document_id)
+    if upload_key is None:
         raise NotFoundError("Document file not found.")
 
     kind = loaders.normalize_source_kind(status.source_kind)
@@ -243,7 +301,8 @@ def get_document_text(
         )
 
     try:
-        docs, _ = loaders.load_document(upload_path, kind)
+        with storage.materialize(upload_key) as upload_path:
+            docs, _ = loaders.load_document(upload_path, kind)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
 
@@ -292,7 +351,9 @@ def enqueue_upload(
         safe_name=safe_name,
         kind=kind,
         mime_type=mime_type,
-        write_file=lambda path: path.write_bytes(file_bytes),
+        write_object=lambda storage: storage.put_bytes(
+            document_id, safe_name, file_bytes, content_type=mime_type
+        ),
         breadcrumb_message="Upload queued for indexing",
         log_message="queued upload %s (%s)",
         log_args=(document_id, kind),
@@ -306,7 +367,7 @@ def _persist_upload_and_queue(
     safe_name: str,
     kind: str,
     mime_type: str,
-    write_file,
+    write_object,
     breadcrumb_message: str,
     log_message: str,
     log_args: tuple,
@@ -314,10 +375,10 @@ def _persist_upload_and_queue(
     store: Store | None = None,
 ) -> QueuedDocument:
     """Write the uploaded artifact and initial status row, cleaning up on failure."""
-    settings.ensure_storage_dirs()
-    upload_path = settings.uploads_dir / f"{document_id}-{safe_name}"
+    storage = get_object_storage()
+    stored_key: str | None = None
     try:
-        write_file(upload_path)
+        stored_key = write_object(storage)
         write_document_status(
             document_id,
             file_name=safe_name,
@@ -327,9 +388,29 @@ def _persist_upload_and_queue(
             store=store,
         )
     except Exception:
-        upload_path.unlink(missing_ok=True)
+        if stored_key is not None:
+            try:
+                storage.delete_key(stored_key)
+            except Exception:
+                logger.warning(
+                    "failed to clean up uploaded object %s after enqueue error",
+                    stored_key,
+                    exc_info=True,
+                )
+        else:
+            try:
+                storage.delete_document(document_id)
+            except Exception:
+                logger.warning(
+                    "failed to clean up partial upload for %s after enqueue error",
+                    document_id,
+                    exc_info=True,
+                )
         raise
 
+    upload_path: Path | str = (
+        settings.uploads_dir / stored_key if storage.is_local else stored_key
+    )
     add_breadcrumb(
         "document",
         breadcrumb_message,
@@ -367,7 +448,9 @@ def enqueue_url_import(
         safe_name=safe_name,
         kind=loaders.URL,
         mime_type=mime_type,
-        write_file=lambda path: path.write_text(result.text, encoding="utf-8"),
+        write_object=lambda storage: storage.put_text(
+            document_id, safe_name, result.text, content_type=mime_type
+        ),
         breadcrumb_message="URL import queued for indexing",
         log_message="queued URL import %s",
         log_args=(document_id,),
@@ -386,8 +469,8 @@ def queue_retry(
     if status.status in {"queued", "indexing"} and not status.stalled:
         raise ConflictError("Indexing is already in progress.")
 
-    upload_path = find_uploaded_file(document_id)
-    if upload_path is None:
+    upload_ref = _resolve_upload_ref(document_id)
+    if upload_ref is None:
         raise NotFoundError("Document file not found.")
 
     write_document_status(
@@ -401,7 +484,7 @@ def queue_retry(
     return QueuedDocument(
         document_id=document_id,
         file_name=status.file_name,
-        upload_path=upload_path,
+        upload_path=upload_ref,
         source_kind=status.source_kind,
         mime_type=status.mime_type,
     )
@@ -414,13 +497,13 @@ def delete_document_files(
     active_store = store or get_store()
     active_store.delete_document(document_id)
     _forget_file_metadata(active_store, document_id)
-    shutil.rmtree(settings.vectorstores_dir / document_id, ignore_errors=True)
-    legacy_status = settings.vectorstores_dir / f"{document_id}.json"
-    if legacy_status.exists():
-        legacy_status.unlink()
-    for upload_path in settings.uploads_dir.glob(f"{document_id}-*"):
-        if upload_path.is_file():
-            upload_path.unlink()
+    storage = get_object_storage()
+    if storage.is_local:
+        shutil.rmtree(settings.vectorstores_dir / document_id, ignore_errors=True)
+        legacy_status = settings.vectorstores_dir / f"{document_id}.json"
+        if legacy_status.exists():
+            legacy_status.unlink()
+    storage.delete_document(document_id)
 
 
 def delete_document(document_id: str, *, store: Store | None = None) -> None:
@@ -461,7 +544,7 @@ def _document_was_deleted(
 def index_document(
     document_id: str,
     file_name: str,
-    upload_path: Path,
+    upload_path: Path | str,
     source_kind: str = loaders.PDF,
     mime_type: str | None = None,
     *,
@@ -487,7 +570,7 @@ def index_document(
 def _index_document(
     document_id: str,
     file_name: str,
-    upload_path: Path,
+    upload_path: Path | str,
     source_kind: str = loaders.PDF,
     mime_type: str | None = None,
     *,
@@ -521,27 +604,28 @@ def _index_document(
     is_pdf = loaders.loader_kind(kind) == loaders.PDF
 
     try:
-        step = time.perf_counter()
-        docs, page_count = loaders.load_document(upload_path, kind)
-        load_seconds = time.perf_counter() - step
-
-        if (
-            is_pdf
-            and settings.ocr_provider != "off"
-            and ocr.needs_ocr(docs, page_count)
-        ):
+        with _materialize_upload(upload_path) as local_path:
             step = time.perf_counter()
-            add_breadcrumb(
-                "ocr",
-                "OCR triggered",
-                data={"document_id": document_id, "page_count": page_count},
-            )
-            result = ocr.ocr_pdf(upload_path, file_name)
-            ocr_seconds = time.perf_counter() - step
-            if result.chars > sum(len(doc.page_content.strip()) for doc in docs):
-                docs = result.documents
-                ocr_used = True
-                ocr_provider = result.provider
+            docs, page_count = loaders.load_document(local_path, kind)
+            load_seconds = time.perf_counter() - step
+
+            if (
+                is_pdf
+                and settings.ocr_provider != "off"
+                and ocr.needs_ocr(docs, page_count)
+            ):
+                step = time.perf_counter()
+                add_breadcrumb(
+                    "ocr",
+                    "OCR triggered",
+                    data={"document_id": document_id, "page_count": page_count},
+                )
+                result = ocr.ocr_pdf(local_path, file_name)
+                ocr_seconds = time.perf_counter() - step
+                if result.chars > sum(len(doc.page_content.strip()) for doc in docs):
+                    docs = result.documents
+                    ocr_used = True
+                    ocr_provider = result.provider
 
         if not docs:
             if is_pdf:
@@ -794,10 +878,10 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
                 )
                 continue
 
-            upload_path = find_uploaded_file(doc_id)
-            if not upload_path or not upload_path.is_file():
+            upload_ref = _resolve_upload_ref(doc_id)
+            if upload_ref is None:
                 logger.warning(
-                    "stalled document %s file not found on disk; marking failed",
+                    "stalled document %s file not found in storage; marking failed",
                     doc_id,
                     extra={
                         "event": "document_stalled_file_missing",
@@ -807,12 +891,12 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
                 )
                 add_breadcrumb(
                     "watchdog",
-                    "Stalled document file missing on disk",
+                    "Stalled document file missing in storage",
                     level="warning",
                     data={"document_id": doc_id, "attempts": attempts},
                 )
                 capture_message(
-                    f"Stalled document {doc_id} file missing on disk",
+                    f"Stalled document {doc_id} file missing in storage",
                     level="warning",
                     event="document_stalled_file_missing",
                     document_id=doc_id,
@@ -863,7 +947,7 @@ def recover_stalled_documents(*, store: Store | None = None) -> list[str]:
             )
             threading.Thread(
                 target=index_document,
-                args=(doc_id, file_name, upload_path, source_kind, mime_type),
+                args=(doc_id, file_name, upload_ref, source_kind, mime_type),
                 daemon=True,
             ).start()
             recovered.append(doc_id)

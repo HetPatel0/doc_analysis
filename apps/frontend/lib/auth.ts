@@ -34,6 +34,14 @@ const trustedOrigins = Array.from(
   ])
 );
 
+const isProduction = process.env.NODE_ENV === "production";
+const isNextBuild = process.env.NEXT_PHASE === "phase-production-build";
+const authSecret = process.env.BETTER_AUTH_SECRET;
+
+if (isProduction && !isNextBuild && !authSecret) {
+  throw new Error("BETTER_AUTH_SECRET must be set in production.");
+}
+
 export const auth = betterAuth({
   appName: "Bookify",
   baseURL: {
@@ -43,8 +51,7 @@ export const auth = betterAuth({
   },
   trustedOrigins,
   secret:
-    process.env.BETTER_AUTH_SECRET ??
-    "dev-only-better-auth-secret-change-me-in-production",
+    authSecret ?? "dev-only-better-auth-secret-change-me-in-production",
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
