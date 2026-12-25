@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
-  BookOpen,
   Link2,
   LoaderCircle,
   LogIn,
@@ -10,6 +9,8 @@ import {
   Plus,
   Sun,
 } from "lucide-react";
+
+import { BookifyLogo } from "@/components/bookify-logo";
 
 import { authClient } from "@/lib/auth-client";
 import { toErrorMessage } from "@/lib/errors";
@@ -316,9 +317,7 @@ export default function PdfChatShell() {
         {/* Tablet / mobile top bar */}
         <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 text-sidebar-foreground xl:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-              <BookOpen className="size-3.5" strokeWidth={2} />
-            </div>
+            <BookifyLogo className="size-6" />
             {documents.length > 1 ? (
               <select
                 value={activeDocumentId ?? ""}

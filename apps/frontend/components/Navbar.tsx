@@ -1,13 +1,13 @@
 import Link from "next/link";
 
+import { BookifyLogo } from "@/components/bookify-logo";
+
 export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
-          <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-card text-sm font-semibold text-foreground">
-            B
-          </span>
+          <BookifyLogo className="size-8" />
           <div className="flex flex-col leading-none">
             <span className="text-sm font-semibold tracking-[-0.02em] text-foreground">
               Bookify
