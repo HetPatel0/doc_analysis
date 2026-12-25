@@ -91,6 +91,8 @@ export default function PdfChatShell() {
   const document = workspace.document;
   const {
     isPreparing,
+    uploadPhase,
+    uploadingFileName,
     uploadProgress,
     retryingDocumentId,
     uploadFile: handleUpload,
@@ -451,6 +453,8 @@ export default function PdfChatShell() {
               prompt={chat.prompt}
               isSending={chat.isSending}
               isPreparing={isPreparing}
+              uploadPhase={uploadPhase}
+              uploadingFileName={uploadingFileName}
               uploadProgress={uploadProgress}
               canSend={canSend}
               uploadDisabled={uploadDisabled}

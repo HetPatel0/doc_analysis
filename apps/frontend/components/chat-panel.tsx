@@ -7,6 +7,7 @@ import { ChatComposer } from "@/components/chat-composer";
 import { ChatMessage, type Message } from "@/components/chat-message";
 import { PdfDropzone } from "@/components/pdf-dropzone";
 import { ScrollArea } from "@/components/scroll-area";
+import { type UploadPhase } from "@/hooks/use-document-lifecycle";
 import { cn } from "@/lib/utils";
 import {
   isPdfDocument,
@@ -33,6 +34,8 @@ type ChatPanelProps = {
   prompt: string;
   isSending: boolean;
   isPreparing: boolean;
+  uploadPhase: UploadPhase;
+  uploadingFileName: string | null;
   uploadProgress: number;
   canSend: boolean;
   uploadDisabled: boolean;
@@ -67,6 +70,8 @@ export function ChatPanel({
   prompt,
   isSending,
   isPreparing,
+  uploadPhase,
+  uploadingFileName,
   uploadProgress,
   canSend,
   uploadDisabled,
@@ -101,6 +106,8 @@ export function ChatPanel({
       onInvalid={onInvalidFile}
       disabled={uploadDisabled}
       isUploading={isPreparing}
+      uploadPhase={uploadPhase}
+      uploadingFileName={uploadingFileName}
       progress={uploadProgress}
       className="flex h-full min-h-0 w-full min-w-0 flex-col"
     >

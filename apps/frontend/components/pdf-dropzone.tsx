@@ -3,6 +3,7 @@
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { LoaderCircle, UploadCloud } from "lucide-react";
 
+import { type UploadPhase } from "@/hooks/use-document-lifecycle";
 import { validateUploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,8 @@ type PdfDropzoneProps = {
   onInvalid?: (message: string) => void;
   disabled?: boolean;
   isUploading?: boolean;
+  uploadPhase?: UploadPhase;
+  uploadingFileName?: string | null;
   progress?: number;
   className?: string;
   children: ReactNode;
@@ -21,6 +24,8 @@ export function PdfDropzone({
   onInvalid,
   disabled = false,
   isUploading = false,
+  uploadPhase = "idle",
+  uploadingFileName = null,
   progress = 0,
   className,
   children,
@@ -101,17 +106,35 @@ export function PdfDropzone({
       {isUploading ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20">
           <div className="border border-primary/40 bg-card px-3 py-2.5">
-            <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <LoaderCircle className="size-3 animate-spin" />
-                Uploading document
+            <div className="mb-2 flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <LoaderCircle className="size-3 shrink-0 animate-spin" />
+                <span className="truncate">
+                  {uploadPhase === "saving"
+                    ? "Upload sent · Saving document…"
+                    : uploadPhase === "importing"
+                      ? "Importing web page…"
+                      : uploadingFileName
+                        ? `Uploading ${uploadingFileName}`
+                        : "Uploading document"}
+                </span>
               </span>
-              <span className="tabular-nums">{progress}%</span>
+              {uploadPhase === "importing" ? null : (
+                <span className="shrink-0 tabular-nums">{progress}%</span>
+              )}
             </div>
             <div className="h-[2px] overflow-hidden bg-foreground/[0.08]">
               <div
-                className="h-full bg-primary transition-[width] duration-200 ease-out"
-                style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                className={cn(
+                  "h-full bg-primary transition-[width] duration-200 ease-out",
+                  (uploadPhase === "saving" || uploadPhase === "importing") &&
+                    "w-full animate-pulse"
+                )}
+                style={
+                  uploadPhase === "saving" || uploadPhase === "importing"
+                    ? undefined
+                    : { width: `${Math.min(100, Math.max(0, progress))}%` }
+                }
               />
             </div>
           </div>

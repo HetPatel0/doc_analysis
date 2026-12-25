@@ -13,6 +13,8 @@ import {
   type DocumentSummary,
 } from "@/lib/workspace-types";
 
+export type UploadPhase = "idle" | "uploading" | "saving" | "importing";
+
 type ErrorResponse = { detail?: string };
 
 type UseDocumentLifecycleOptions = {
@@ -46,11 +48,15 @@ export function useDocumentLifecycle({
   onGuestLimitReached,
   onReady,
 }: UseDocumentLifecycleOptions) {
-  const [isPreparing, setIsPreparing] = useState(false);
+  const [uploadPhase, setUploadPhase] = useState<UploadPhase>("idle");
+  const [uploadingFileName, setUploadingFileName] = useState<string | null>(
+    null
+  );
   const [uploadProgress, setUploadProgress] = useState(0);
   const [retryingDocumentId, setRetryingDocumentId] = useState<string | null>(
     null
   );
+  const isPreparing = uploadPhase !== "idle";
   const detailsFetchedRef = useRef<string | null>(null);
   const activeDocumentId = document?.documentId ?? null;
 
@@ -192,28 +198,45 @@ export function useDocumentLifecycle({
         return;
       }
 
-      setIsPreparing(true);
+      setUploadPhase("uploading");
+      setUploadingFileName(file.name);
       setUploadProgress(0);
 
+      let uploadedDocumentId: string;
       try {
-        const result = await uploadDocumentWithProgress(file, setUploadProgress);
+        const result = await uploadDocumentWithProgress(file, (percent) => {
+          setUploadProgress(percent);
+          if (percent >= 100) {
+            setUploadPhase("saving");
+          }
+        });
         if (!result.document) {
           throw new Error("Could not upload the document.");
         }
 
+        uploadedDocumentId = result.document.documentId;
         setDocument(result.document);
-        await refreshWorkspace().catch(() => undefined);
-        await pollDocumentStatus(result.document.documentId);
-        onReady?.();
+        void refreshWorkspace().catch(() => undefined);
       } catch (error) {
         const message = toErrorMessage(error, "Could not upload the document.");
         onStatusMessage(message);
         if (/guest mode/i.test(message)) {
           onGuestLimitReached?.();
         }
+        return;
       } finally {
-        setIsPreparing(false);
+        setUploadPhase("idle");
+        setUploadingFileName(null);
         setUploadProgress(0);
+      }
+
+      try {
+        await pollDocumentStatus(uploadedDocumentId);
+        onReady?.();
+      } catch (error) {
+        onStatusMessage(
+          toErrorMessage(error, "Could not finish indexing the document.")
+        );
       }
     },
     [
@@ -232,19 +255,19 @@ export function useDocumentLifecycle({
         return "Another document is still being added.";
       }
 
-      setIsPreparing(true);
+      setUploadPhase("importing");
+      setUploadingFileName(null);
 
+      let importedDocumentId: string;
       try {
         const result = await importDocumentFromUrl(url);
         if (!result.document) {
           return "Could not import that page.";
         }
 
+        importedDocumentId = result.document.documentId;
         setDocument(result.document);
-        await refreshWorkspace().catch(() => undefined);
-        await pollDocumentStatus(result.document.documentId);
-        onReady?.();
-        return null;
+        void refreshWorkspace().catch(() => undefined);
       } catch (error) {
         const message = toErrorMessage(error, "Could not import that page.");
         onStatusMessage(message);
@@ -253,8 +276,19 @@ export function useDocumentLifecycle({
         }
         return message;
       } finally {
-        setIsPreparing(false);
+        setUploadPhase("idle");
       }
+
+      void pollDocumentStatus(importedDocumentId)
+        .then(() => {
+          onReady?.();
+        })
+        .catch((error) => {
+          onStatusMessage(
+            toErrorMessage(error, "Could not finish indexing that page.")
+          );
+        });
+      return null;
     },
     [
       isPreparing,
@@ -309,6 +343,8 @@ export function useDocumentLifecycle({
 
   return {
     isPreparing,
+    uploadPhase,
+    uploadingFileName,
     uploadProgress,
     retryingDocumentId,
     uploadFile,
