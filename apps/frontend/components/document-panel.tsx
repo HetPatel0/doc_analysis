@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
-import { FileText, LoaderCircle, Trash2 } from "lucide-react";
+import { FileText, LoaderCircle, Search, Trash2 } from "lucide-react";
 
 import { DocumentInsights } from "@/components/document-insights";
 import {
@@ -81,6 +81,12 @@ type DocumentPanelProps = {
   onRetry?: () => void;
 };
 
+const subscribeNoop = () => () => {};
+const getIsMacClient = () =>
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+const getIsMacServer = () => false;
+
 export function DocumentPanel({
   document,
   isLoading = false,
@@ -97,11 +103,18 @@ export function DocumentPanel({
   isRetrying = false,
   onRetry,
 }: DocumentPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const [internalTab, setInternalTab] = useState<"document" | "insights">(
     "document"
   );
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null
+  );
+  const [searchOpenDocId, setSearchOpenDocId] = useState<string | null>(null);
+  const isMac = useSyncExternalStore(
+    subscribeNoop,
+    getIsMacClient,
+    getIsMacServer
   );
   const tab = activeTab ?? internalTab;
 
@@ -137,10 +150,20 @@ export function DocumentPanel({
   const viewerLabel = SOURCE_KIND_LABEL[kind];
   const isPdf = isPdfDocument(document);
   const confirmingDelete = confirmingDeleteId === document.documentId;
+  const canSearchPdf =
+    isPdf &&
+    tab === "document" &&
+    document.status !== "failed" &&
+    !document.stalled;
+  const isSearchOpen = canSearchPdf && searchOpenDocId === document.documentId;
+  const shortcutLabel = isMac ? "⌘F" : "Ctrl+F";
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3.5">
+    <div
+      ref={panelRef}
+      className="@container/panel flex min-h-0 min-w-0 flex-1 flex-col bg-muted"
+    >
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/80 bg-background px-3.5">
         <div
           role="tablist"
           aria-label="Document view"
@@ -177,13 +200,52 @@ export function DocumentPanel({
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-          <p
-            title={document.fileName}
-            className="hidden min-w-0 truncate text-[12px] text-muted-foreground sm:block"
-          >
-            {document.fileName}
-          </p>
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+          {canSearchPdf && !confirmingDelete ? (
+            <button
+              type="button"
+              onClick={() =>
+                setSearchOpenDocId((current) =>
+                  current === document.documentId ? null : document.documentId
+                )
+              }
+              aria-label="Find in PDF"
+              aria-pressed={isSearchOpen}
+              aria-keyshortcuts="Control+F Meta+F"
+              title={`Find in PDF (${shortcutLabel})`}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                isSearchOpen
+                  ? "border-evidence/40 bg-accent text-accent-foreground"
+                  : "border-border-strong bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              )}
+            >
+              <Search className="size-3.5 shrink-0" />
+              <span className="hidden whitespace-nowrap @[370px]/panel:inline">
+                Find in PDF
+              </span>
+              <span className="whitespace-nowrap @[370px]/panel:hidden">
+                Find
+              </span>
+              <kbd
+                className={cn(
+                  "ml-0.5 hidden items-center rounded border px-1 py-0.5 font-mono text-[10px] leading-none @[440px]/panel:inline-flex",
+                  isSearchOpen
+                    ? "border-evidence/30 bg-background/70 text-accent-foreground"
+                    : "border-border bg-background/80 text-muted-foreground"
+                )}
+              >
+                {shortcutLabel}
+              </kbd>
+            </button>
+          ) : (
+            <p
+              title={document.fileName}
+              className="hidden min-w-0 truncate text-[12px] text-muted-foreground sm:block"
+            >
+              {document.fileName}
+            </p>
+          )}
           {onDelete ? (
             confirmingDelete ? (
               <div className="flex shrink-0 items-center gap-1">
@@ -269,6 +331,11 @@ export function DocumentPanel({
               highlightText={highlightText}
               highlightNonce={highlightNonce}
               isActive={tab === "document"}
+              isSearchOpen={isSearchOpen}
+              onSearchOpenChange={(open) =>
+                setSearchOpenDocId(open ? document.documentId : null)
+              }
+              shortcutScopeRef={panelRef}
             />
           ) : (
             <TextViewer

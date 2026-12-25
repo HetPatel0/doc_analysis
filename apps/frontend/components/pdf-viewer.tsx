@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
 import { Document, Page, pdfjs, type DocumentProps } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -51,6 +52,12 @@ type PdfViewerProps = {
   highlightNonce?: number;
   /** False when hidden by another panel tab (e.g. Insights). */
   isActive?: boolean;
+  /** Controlled open state for the in-PDF search bar (optional). */
+  isSearchOpen?: boolean;
+  /** Called when search opens or closes via keyboard shortcuts or close button. */
+  onSearchOpenChange?: (open: boolean) => void;
+  /** Optional container defining where scoped Ctrl/Cmd+F opens in-PDF search. */
+  shortcutScopeRef?: RefObject<HTMLElement | null>;
 };
 
 const MIN_ZOOM = 0.6;
@@ -87,6 +94,9 @@ export function PdfViewer({
   highlightText = null,
   highlightNonce = 0,
   isActive = true,
+  isSearchOpen: controlledSearchOpen,
+  onSearchOpenChange,
+  shortcutScopeRef,
 }: PdfViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageFrameRef = useRef<HTMLDivElement>(null);
@@ -115,7 +125,18 @@ export function PdfViewer({
     data: ArrayBuffer;
   } | null>(null);
 
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [internalSearchOpen, setInternalSearchOpen] = useState(false);
+  const isSearchOpen = controlledSearchOpen ?? internalSearchOpen;
+  const isSearchControlled = controlledSearchOpen !== undefined;
+  const setSearchOpen = useCallback(
+    (open: boolean) => {
+      if (!isSearchControlled) {
+        setInternalSearchOpen(open);
+      }
+      onSearchOpenChange?.(open);
+    },
+    [isSearchControlled, onSearchOpenChange]
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [searchState, setSearchState] = useState<{
     query: string;
@@ -207,18 +228,10 @@ export function PdfViewer({
     );
   }
 
-  function openSearch() {
-    setIsSearchOpen(true);
-    requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-    });
-  }
-
   function closeSearch() {
     searchRunRef.current += 1;
     pendingScrollRef.current = null;
-    setIsSearchOpen(false);
+    setSearchOpen(false);
     setSearchQuery("");
     setSearchState({ query: "", matches: [], searching: false, activeIndex: 0 });
     frameRef.current?.focus({ preventScroll: true });
@@ -479,13 +492,35 @@ export function PdfViewer({
     trimmedQuery,
   ]);
 
+  // Focus/select the search input whenever search opens (header button or Ctrl/Cmd+F),
+  // and clear stale query state when closed externally.
+  const prevSearchOpenRef = useRef(isSearchOpen);
+  useEffect(() => {
+    const wasOpen = prevSearchOpenRef.current;
+    prevSearchOpenRef.current = isSearchOpen;
+
+    if (isSearchOpen && !wasOpen) {
+      const raf = requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+
+    if (!isSearchOpen && wasOpen) {
+      searchRunRef.current += 1;
+      pendingScrollRef.current = null;
+    }
+  }, [isSearchOpen]);
+
   // Scoped keyboard shortcuts: Ctrl/Cmd+F only when focus is inside the PDF
   // pane (never hijacks browser find in the chat stream); ArrowLeft/ArrowRight
   // for page navigation when visible and not typing in an input/dialog.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const frame = frameRef.current;
-      if (!isActive || !frame || frame.getClientRects().length === 0) {
+      const scope = shortcutScopeRef?.current ?? frame;
+      if (!isActive || !frame || !scope || frame.getClientRects().length === 0) {
         return;
       }
 
@@ -496,11 +531,11 @@ export function PdfViewer({
         event.key.toLowerCase() === "f"
       ) {
         const focusedInside =
-          frame.contains(document.activeElement) ||
-          (event.target instanceof Node && frame.contains(event.target));
+          scope.contains(document.activeElement) ||
+          (event.target instanceof Node && scope.contains(event.target));
         if (focusedInside) {
           event.preventDefault();
-          setIsSearchOpen(true);
+          setSearchOpen(true);
           requestAnimationFrame(() => {
             searchInputRef.current?.focus();
             searchInputRef.current?.select();
@@ -513,12 +548,12 @@ export function PdfViewer({
         event.key === "Escape" &&
         isSearchOpen &&
         event.target instanceof Node &&
-        frame.contains(event.target)
+        scope.contains(event.target)
       ) {
         event.preventDefault();
         searchRunRef.current += 1;
         pendingScrollRef.current = null;
-        setIsSearchOpen(false);
+        setSearchOpen(false);
         setSearchQuery("");
         setSearchState({ query: "", matches: [], searching: false, activeIndex: 0 });
         frame.focus({ preventScroll: true });
@@ -552,7 +587,7 @@ export function PdfViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isActive, isSearchOpen]);
+  }, [isActive, isSearchOpen, setSearchOpen, shortcutScopeRef]);
 
   async function handleLoadSuccess(pdf: PdfDocument) {
     pdfDocRef.current = pdf;
@@ -598,6 +633,79 @@ export function PdfViewer({
       tabIndex={-1}
       className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col outline-none"
     >
+      {isSearchOpen && !loadError ? (
+        <div
+          role="search"
+          aria-label="Search inside PDF"
+          className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border/80 bg-background px-3"
+        >
+          <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border-strong bg-secondary/45 px-2.5 transition-colors focus-within:border-evidence/50 focus-within:bg-background">
+            <Search className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(event) => handleSearchChange(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
+              placeholder="Find in PDF…"
+              aria-label="Search text in PDF"
+              className="h-full min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground placeholder:text-muted-foreground/75 outline-none"
+            />
+
+            {searchCountLabel ? (
+              <span
+                aria-live="polite"
+                data-pdf-search-count
+                className={cn(
+                  "shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums",
+                  activeMatches.length > 0
+                    ? "bg-background/85 text-foreground/85"
+                    : "text-muted-foreground"
+                )}
+              >
+                {searchCountLabel}
+              </span>
+            ) : (
+              <kbd className="hidden shrink-0 items-center rounded border border-border bg-background/80 px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground @[380px]/panel:inline-flex">
+                Esc
+              </kbd>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => stepSearchMatch(-1)}
+            disabled={activeMatches.length === 0}
+            aria-label="Previous match"
+            title="Previous match (Shift+Enter)"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronUp className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepSearchMatch(1)}
+            disabled={activeMatches.length === 0}
+            aria-label="Next match"
+            title="Next match (Enter)"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronDown className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={closeSearch}
+            aria-label="Close search"
+            title="Close search (Esc)"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       {loadError ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-[13.5px] font-medium text-foreground">Could not render the PDF</p>
@@ -694,65 +802,6 @@ export function PdfViewer({
         </ScrollArea>
       )}
 
-      {isSearchOpen ? (
-        <div
-          role="search"
-          aria-label="Search inside PDF"
-          className="flex h-10 shrink-0 items-center gap-1.5 border-t border-border/80 bg-background px-3"
-        >
-          <Search className="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="Find in PDF…"
-            aria-label="Search text in PDF"
-            className="h-7 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground/70 outline-none"
-          />
-
-          {searchCountLabel ? (
-            <span
-              aria-live="polite"
-              data-pdf-search-count
-              className="shrink-0 px-1 font-mono text-[11px] tabular-nums text-muted-foreground"
-            >
-              {searchCountLabel}
-            </span>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => stepSearchMatch(-1)}
-            disabled={activeMatches.length === 0}
-            aria-label="Previous match"
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-          >
-            <ChevronUp className="size-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => stepSearchMatch(1)}
-            disabled={activeMatches.length === 0}
-            aria-label="Next match"
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-          >
-            <ChevronDown className="size-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={closeSearch}
-            aria-label="Close search"
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      ) : null}
-
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-background px-3">
         <div className="flex items-center gap-0.5">
           <button
@@ -790,21 +839,6 @@ export function PdfViewer({
         </div>
 
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => (isSearchOpen ? closeSearch() : openSearch())}
-            aria-label="Find in PDF"
-            aria-pressed={isSearchOpen}
-            className={cn(
-              "mr-0.5 flex size-7 items-center justify-center rounded-md transition-colors",
-              isSearchOpen
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}
-          >
-            <Search className="size-3.5" />
-          </button>
-
           <button
             type="button"
             onClick={() => adjustZoom(-ZOOM_STEP)}

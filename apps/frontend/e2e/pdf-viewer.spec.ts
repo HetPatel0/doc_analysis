@@ -302,11 +302,17 @@ test.describe("F01 PDF text layer, search & citation highlighting", () => {
     expect(hitStyle.boxShadow).toBe("none");
     expect(hitStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 
-    // 6. In-PDF Search via scoped Ctrl+F inside PDF viewer
+    // 6. Discoverable "Find in PDF" header trigger + scoped Ctrl+F inside PDF viewer
+    const findTrigger = page.getByRole("button", { name: "Find in PDF" });
+    await expect(findTrigger).toBeVisible();
+    await expect(findTrigger).toContainText("Find in PDF");
+    await expect(findTrigger).toHaveAttribute("aria-pressed", "false");
+
     await page.locator("[data-pdf-page-frame]").click();
     await page.keyboard.press("Control+f");
     const searchInput = page.getByRole("textbox", { name: "Search text in PDF" });
     await expect(searchInput).toBeFocused();
+    await expect(findTrigger).toHaveAttribute("aria-pressed", "true");
 
     await searchInput.fill("efficiency");
     const counter = page.locator("[data-pdf-search-count]");
@@ -351,17 +357,28 @@ test.describe("F01 PDF text layer, search & citation highlighting", () => {
     await expect(page.getByRole("search", { name: "Search inside PDF" })).toHaveCount(0);
     await expect(page.locator(".textLayer mark[data-pdf-hit]")).toHaveCount(0);
 
-    // 7. Mobile viewport (390x844): search strip + toolbar fit without overflow
+    // 7. Mobile viewport (390x844): header trigger + search strip fit without overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("tab", { name: /Document/ }).click();
-    await page.getByRole("button", { name: "Find in PDF" }).click();
+    const mobileFindTrigger = page.getByRole("button", { name: "Find in PDF" });
+    await expect(mobileFindTrigger).toBeVisible();
+    await mobileFindTrigger.click();
     await expect(
       page.getByRole("search", { name: "Search inside PDF" })
     ).toBeVisible();
 
     const mobileOverflow = await page.evaluate(() => {
       const searchBar = document.querySelector('[aria-label="Search inside PDF"]');
-      return searchBar ? searchBar.scrollWidth - searchBar.clientWidth : 999;
+      const header = document
+        .querySelector('[aria-label="Document view"]')
+        ?.closest("div.flex.h-12");
+      const searchOverflow = searchBar
+        ? searchBar.scrollWidth - searchBar.clientWidth
+        : 999;
+      const headerOverflow = header
+        ? header.scrollWidth - header.clientWidth
+        : 999;
+      return Math.max(searchOverflow, headerOverflow);
     });
     expect(mobileOverflow).toBeLessThanOrEqual(1);
   });
