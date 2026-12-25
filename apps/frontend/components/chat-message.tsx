@@ -45,7 +45,9 @@ function citationNodes(value: string): MarkdownNode[] {
   CITATION_TOKEN.lastIndex = 0;
   while ((match = CITATION_TOKEN.exec(value))) {
     if (match.index > lastIndex) {
-      nodes.push({ type: "text", value: value.slice(lastIndex, match.index) });
+      const before = value.slice(lastIndex, match.index);
+      // Tighten space between a word and its inline citation chip.
+      nodes.push({ type: "text", value: before.replace(/[ \t]+$/, "") });
     }
 
     const page = match[1] ? Number.parseInt(match[1], 10) : null;
@@ -89,7 +91,8 @@ function remarkCitationLinks() {
         return;
       }
 
-      const nested = insideLink || node.type === "link" || node.type === "linkReference";
+      const nested =
+        insideLink || node.type === "link" || node.type === "linkReference";
 
       node.children = node.children.flatMap((child) => {
         if (!nested && child.type === "text" && child.value) {
@@ -204,7 +207,7 @@ export function ChatMessage({
           label={page ? `p. ${page}` : `chunk ${chunk}`}
           documentFileName={documentFileName}
           onClick={onCitationClick}
-          className="mx-0.5 inline-flex items-center border-primary/30"
+          className="ml-1 mr-[1px] align-[1px]"
         />
       );
     }
@@ -214,7 +217,7 @@ export function ChatMessage({
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="text-primary underline underline-offset-4"
+        className="text-evidence underline decoration-evidence/40 underline-offset-4 hover:decoration-evidence"
       >
         {children}
       </a>
@@ -223,11 +226,8 @@ export function ChatMessage({
 
   if (message.role === "user") {
     return (
-      <div className="flex w-full flex-col items-end gap-1.5">
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-          You
-        </span>
-        <p className="max-w-[82%] whitespace-pre-wrap border border-sidebar-border/40 bg-sidebar px-3.5 py-2.5 text-[13.5px] leading-6 break-words text-white dark:border-primary/30 dark:bg-primary/20 dark:text-foreground">
+      <div className="flex w-full justify-end">
+        <p className="max-w-[80%] whitespace-pre-wrap rounded-2xl bg-user-bubble px-4 py-2.5 text-[14px] leading-relaxed break-words text-foreground">
           {message.content}
         </p>
       </div>
@@ -235,59 +235,12 @@ export function ChatMessage({
   }
 
   return (
-    <div
-      className={cn(
-        "group/msg flex w-full max-w-[66ch] flex-col gap-2 border-l-2 pl-4",
-        message.error ? "border-destructive" : "border-primary"
-      )}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <span
-          className={cn(
-            "font-mono text-[10px] uppercase tracking-[0.14em]",
-            message.error ? "text-destructive" : "text-muted-foreground"
-          )}
-        >
-          {message.error ? "Error" : "Assistant"}
-        </span>
-
-        <div
-          className={cn(
-            "flex items-center gap-1 transition-opacity focus-within:opacity-100",
-            message.error
-              ? "opacity-100"
-              : "opacity-70 sm:opacity-0 sm:group-hover/msg:opacity-100"
-          )}
-        >
-          {canRetry ? (
-            <button
-              type="button"
-              onClick={() => onRetry?.(message.retryPrompt!)}
-              aria-label="Retry message"
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-            >
-              <RotateCcw className="size-3" />
-              Retry
-            </button>
-          ) : null}
-          {message.content && !message.streaming ? (
-            <button
-              type="button"
-              onClick={handleCopy}
-              aria-label="Copy answer"
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-            >
-              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          ) : null}
-        </div>
-      </div>
-
+    <div className="group/msg flex w-full max-w-[68ch] flex-col gap-2">
       <div
         className={cn(
-          "prose prose-sm max-w-none text-[13.5px] leading-6 break-words dark:prose-invert prose-p:my-2 prose-headings:mb-2 prose-headings:mt-4 prose-headings:font-semibold prose-headings:tracking-tight prose-li:my-0.5 prose-ol:my-2 prose-pre:bg-foreground/[0.05] prose-pre:text-foreground prose-code:bg-foreground/[0.06] prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:font-normal prose-strong:text-foreground prose-strong:font-semibold prose-a:text-primary",
-          message.error && "text-destructive"
+          "prose prose-sm max-w-none text-[14px] leading-[1.7] break-words dark:prose-invert prose-p:my-2 prose-p:first:mt-0 prose-p:last:mb-0 prose-headings:mb-2 prose-headings:mt-5 prose-headings:text-[14.5px] prose-headings:font-semibold prose-headings:tracking-tight prose-li:my-1 prose-ol:my-2.5 prose-ul:my-2.5 prose-pre:rounded-xl prose-pre:bg-secondary prose-pre:text-foreground prose-strong:font-semibold prose-strong:text-foreground prose-a:text-evidence",
+          message.error &&
+            "rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-destructive prose-p:text-destructive prose-strong:text-destructive"
         )}
       >
         {body ? (
@@ -298,13 +251,17 @@ export function ChatMessage({
             {body}
           </ReactMarkdown>
         ) : (
-          <span className="inline-block size-1.5 animate-pulse bg-foreground/50" />
+          <span className="inline-flex items-center gap-1.5 py-1">
+            <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/60" />
+            <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/45 [animation-delay:150ms]" />
+            <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/30 [animation-delay:300ms]" />
+          </span>
         )}
       </div>
 
       {citations.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="mr-0.5 text-[11.5px] font-medium text-muted-foreground">
             Sources
           </span>
           {citations.map((citation, index) =>
@@ -319,12 +276,46 @@ export function ChatMessage({
             ) : (
               <span
                 key={citationKey(citation, index)}
-                className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground"
+                className="inline-flex items-center rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
               >
                 {pageLabel(citation)}
               </span>
             )
           )}
+        </div>
+      ) : null}
+
+      {(canRetry || (message.content && !message.streaming)) ? (
+        <div
+          className={cn(
+            "flex items-center gap-1 pt-0.5 transition-opacity focus-within:opacity-100",
+            message.error
+              ? "opacity-100"
+              : "opacity-60 sm:opacity-0 sm:group-hover/msg:opacity-100"
+          )}
+        >
+          {message.content && !message.streaming ? (
+            <button
+              type="button"
+              onClick={handleCopy}
+              aria-label="Copy answer"
+              className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          ) : null}
+          {canRetry ? (
+            <button
+              type="button"
+              onClick={() => onRetry?.(message.retryPrompt!)}
+              aria-label="Retry message"
+              className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              <RotateCcw className="size-3" />
+              Retry
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

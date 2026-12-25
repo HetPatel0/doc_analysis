@@ -162,10 +162,10 @@ test.describe("F02 citation hover quote cards & persisted metadata", () => {
 
     const quoteCard = page.locator("[data-citation-quote-card]");
     await expect(quoteCard).toBeVisible({ timeout: 2000 });
-    await expect(quoteCard).toContainText("EXACT EXCERPT · PAGE 2, CHUNK 2");
+    await expect(quoteCard).toContainText("Page 2 · Chunk 2");
     await expect(quoteCard).toContainText(snippet);
 
-    // Drafting Vellum geometry: 0px radius, no shadow
+    // Refined rounded popover geometry with soft elevation
     const cardStyle = await quoteCard.evaluate((el) => {
       const style = getComputedStyle(el);
       return {
@@ -173,8 +173,8 @@ test.describe("F02 citation hover quote cards & persisted metadata", () => {
         boxShadow: style.boxShadow,
       };
     });
-    expect(cardStyle.borderRadius).toBe("0px");
-    expect(cardStyle.boxShadow).toBe("none");
+    expect(cardStyle.borderRadius).not.toBe("0px");
+    expect(cardStyle.boxShadow).not.toBe("none");
 
     // 2. Copy quote writes formatted citation string to clipboard
     await quoteCard.getByRole("button", { name: "Copy quote" }).click();

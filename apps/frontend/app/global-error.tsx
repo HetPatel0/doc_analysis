@@ -25,25 +25,29 @@ export default function GlobalError({
             alignItems: "center",
             justifyContent: "center",
             padding: "1.25rem",
-            backgroundColor: "#FAFBFD",
-            color: "#0F172A",
-            fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif",
+            backgroundColor: "#141416",
+            color: "#ededef",
+            fontFamily:
+              'Geist, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
           }}
         >
           <div
             style={{
               maxWidth: "24rem",
-              border: "1px solid #E2E8F0",
-              backgroundColor: "#FFFFFF",
-              padding: "1.5rem",
+              width: "100%",
+              border: "1px solid rgba(255,255,255,0.12)",
+              borderRadius: "1rem",
+              backgroundColor: "#1c1c1f",
+              padding: "1.75rem",
               textAlign: "left",
+              boxShadow: "0 18px 40px -10px rgba(0, 0, 0, 0.55)",
             }}
           >
             <h2
               style={{
                 fontSize: "1rem",
                 fontWeight: 600,
-                letterSpacing: "-0.02em",
+                letterSpacing: "-0.015em",
                 margin: 0,
               }}
             >
@@ -51,9 +55,9 @@ export default function GlobalError({
             </h2>
             <p
               style={{
-                color: "#475569",
-                fontSize: "0.75rem",
-                lineHeight: 1.67,
+                color: "#9a9aa4",
+                fontSize: "0.84rem",
+                lineHeight: 1.6,
                 marginTop: "0.5rem",
               }}
             >
@@ -67,11 +71,12 @@ export default function GlobalError({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "0.5rem",
-                height: "2rem",
-                padding: "0 0.875rem",
-                background: "#2563EB",
-                color: "#FFFFFF",
-                fontSize: "0.75rem",
+                height: "2.25rem",
+                padding: "0 1rem",
+                borderRadius: "0.5rem",
+                background: "#ededef",
+                color: "#111113",
+                fontSize: "0.8125rem",
                 fontWeight: 500,
                 border: "none",
                 cursor: "pointer",

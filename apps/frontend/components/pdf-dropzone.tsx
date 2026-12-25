@@ -93,22 +93,27 @@ export function PdfDropzone({
       {children}
 
       {showOverlay ? (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-primary bg-background/90">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <UploadCloud className="size-6 text-primary" />
-            <p className="text-[13px] font-medium text-foreground">
+        <div className="pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-foreground/30 bg-background/90 backdrop-blur-xs">
+          <div className="flex flex-col items-center gap-2.5 text-center">
+            <div className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground">
+              <UploadCloud className="size-5" />
+            </div>
+            <p className="text-[14px] font-medium text-foreground">
               Drop your document here
+            </p>
+            <p className="text-[12px] text-muted-foreground">
+              PDF, DOCX, TXT, or Markdown
             </p>
           </div>
         </div>
       ) : null}
 
       {isUploading ? (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20">
-          <div className="border border-primary/40 bg-card px-3 py-2.5">
-            <div className="mb-2 flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <LoaderCircle className="size-3 shrink-0 animate-spin" />
+        <div className="pointer-events-none absolute inset-x-5 bottom-24 z-20 mx-auto max-w-[420px]">
+          <div className="rounded-xl border border-border-strong bg-popover px-3.5 py-3 shadow-popover">
+            <div className="mb-2 flex items-center justify-between gap-3 text-[12px] font-medium text-foreground">
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
                 <span className="truncate">
                   {uploadPhase === "saving"
                     ? "Upload sent · Saving document…"
@@ -120,13 +125,15 @@ export function PdfDropzone({
                 </span>
               </span>
               {uploadPhase === "importing" ? null : (
-                <span className="shrink-0 tabular-nums">{progress}%</span>
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {progress}%
+                </span>
               )}
             </div>
-            <div className="h-[2px] overflow-hidden bg-foreground/[0.08]">
+            <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
               <div
                 className={cn(
-                  "h-full bg-primary transition-[width] duration-200 ease-out",
+                  "h-full rounded-full bg-primary transition-[width] duration-200 ease-out",
                   (uploadPhase === "saving" || uploadPhase === "importing") &&
                     "w-full animate-pulse"
                 )}

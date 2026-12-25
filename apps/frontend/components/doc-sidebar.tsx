@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  BookOpen,
   Check,
   FileText,
   Link2,
@@ -12,7 +13,6 @@ import {
   Plus,
   Sun,
   Trash2,
-  UserPlus,
   X,
 } from "lucide-react";
 
@@ -53,10 +53,10 @@ const statusLabel: Record<DocumentSummary["status"], string> = {
 };
 
 const statusTone: Record<DocumentSummary["status"], string> = {
-  queued: "bg-slate-400",
-  indexing: "bg-amber-400",
-  ready: "bg-emerald-400",
-  failed: "bg-red-400",
+  queued: "bg-muted-foreground/50",
+  indexing: "bg-amber-500 animate-pulse",
+  ready: "bg-emerald-500",
+  failed: "bg-destructive",
 };
 
 export function DocSidebar({
@@ -82,83 +82,101 @@ export function DocSidebar({
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   return (
-    <aside className="hidden h-full w-[264px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
-            B
+    <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+            <BookOpen className="size-3.5" strokeWidth={2} />
           </div>
-          <span className="truncate text-[13.5px] font-semibold tracking-tight text-white">
+          <span className="truncate text-[13.5px] font-semibold tracking-tight text-sidebar-accent-foreground">
             Bookify
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label="Toggle theme"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        >
+          {theme === "dark" ? (
+            <Sun className="size-3.5" />
+          ) : (
+            <Moon className="size-3.5" />
+          )}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-1 px-2.5 pb-3 pt-1">
         <button
           type="button"
           onClick={onUpload}
           disabled={uploadDisabled}
-          className="inline-flex h-7 shrink-0 items-center gap-1 bg-sidebar-primary px-2.5 text-[12px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-full items-center gap-2 rounded-lg bg-sidebar-primary px-2.5 text-[13px] font-medium text-sidebar-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isUploading ? (
-            <LoaderCircle className="size-3.5 animate-spin" />
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
           ) : (
-            <Plus className="size-3.5" />
+            <Plus className="size-3.5 shrink-0" />
           )}
-          <span>{isUploading ? "Adding…" : "Upload"}</span>
+          <span className="truncate">{isUploading ? "Uploading…" : "Upload"}</span>
         </button>
-      </div>
 
-      <div className="border-b border-sidebar-border px-3 py-2.5">
         <button
           type="button"
           onClick={onImport}
           disabled={uploadDisabled}
-          className="flex h-8 w-full items-center justify-center gap-2 border border-sidebar-border bg-white/[0.03] px-2.5 text-[12px] font-medium text-sidebar-foreground/90 transition-colors hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Link2 className="size-3.5 shrink-0" />
+          <Link2 className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">Import URL</span>
         </button>
       </div>
 
-      <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
+      <div className="flex items-center justify-between px-3.5 pb-1.5 pt-2">
+        <span className="text-[11.5px] font-medium text-muted-foreground">
           Library
         </span>
-        <span className="font-mono text-[10px] tabular-nums text-slate-400">
-          {String(documents.length).padStart(2, "0")}
-        </span>
+        {documents.length > 0 ? (
+          <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">
+            {documents.length}
+          </span>
+        ) : null}
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1 px-2">
         {documents.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-5 pb-10 text-center">
-            <FileText className="size-4 text-slate-400" />
-            <p className="text-[12px] leading-5 text-slate-300">
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 pb-12 text-center">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-sidebar-accent/70 text-muted-foreground">
+              <FileText className="size-4" />
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
               No documents yet.
               <br />
-              Upload a PDF or import a URL to begin.
+              Upload a file or import a URL.
             </p>
           </div>
         ) : (
-          <ul className="flex flex-col pb-4">
+          <ul className="flex flex-col gap-0.5 pb-4">
             {documents.map((doc) => {
               const isActive = doc.documentId === activeDocumentId;
               const isDeleting = doc.documentId === deletingDocumentId;
               const isConfirming = confirmingId === doc.documentId;
 
               return (
-                <li key={doc.documentId} className="border-b border-sidebar-border/60">
+                <li key={doc.documentId}>
                   <div
                     className={cn(
-                      "group relative flex items-start gap-2.5 border-l-2 px-3.5 py-2.5 transition-colors",
+                      "group relative flex items-center gap-2 rounded-lg px-2.5 py-2 transition-colors",
                       isActive
-                        ? "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground"
-                        : "border-l-transparent text-sidebar-foreground/85 hover:bg-white/[0.05] hover:text-white"
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/85 hover:bg-sidebar-accent/55 hover:text-sidebar-accent-foreground"
                     )}
                   >
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-[6px] size-1.5 shrink-0 rounded-full",
+                        "size-1.5 shrink-0 rounded-full",
                         statusTone[doc.status]
                       )}
                     />
@@ -174,31 +192,27 @@ export function DocSidebar({
                       <p
                         title={doc.fileName}
                         className={cn(
-                          "truncate text-[12px] leading-5",
-                          isActive ? "font-semibold" : "font-medium"
+                          "truncate text-[13px] leading-[1.35]",
+                          isActive ? "font-medium" : "font-normal"
                         )}
                       >
                         {doc.fileName}
                       </p>
-                      <div
-                        className={cn(
-                          "mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] tabular-nums",
-                          isActive
-                            ? "text-sidebar-accent-foreground/70"
-                            : "text-slate-400"
-                        )}
-                      >
-                        <span>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
+                        <span className="truncate">
                           {SOURCE_KIND_LABEL[sourceKindOf(doc)]} ·{" "}
                           {statusLabel[doc.status]}
                         </span>
                         {doc.status === "ready" && doc.chunksIndexed ? (
-                          <span>{doc.chunksIndexed}c</span>
+                          <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground/80">
+                            {doc.chunksIndexed}c
+                          </span>
                         ) : null}
                       </div>
                     </button>
+
                     {isConfirming ? (
-                      <div className="mt-0.5 flex shrink-0 items-center gap-0.5">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -207,7 +221,7 @@ export function DocSidebar({
                           }}
                           disabled={isDeleting}
                           aria-label={`Confirm delete ${doc.fileName}`}
-                          className="flex size-6 items-center justify-center bg-destructive text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                          className="flex size-6 items-center justify-center rounded-md bg-destructive text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                         >
                           {isDeleting ? (
                             <LoaderCircle className="size-3 animate-spin" />
@@ -220,12 +234,7 @@ export function DocSidebar({
                           onClick={() => setConfirmingId(null)}
                           disabled={isDeleting}
                           aria-label={`Cancel delete ${doc.fileName}`}
-                          className={cn(
-                            "flex size-6 items-center justify-center transition-colors",
-                            isActive
-                              ? "text-sidebar-accent-foreground/70 hover:text-sidebar-accent-foreground"
-                              : "text-slate-400 hover:text-white"
-                          )}
+                          className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
                         >
                           <X className="size-3" />
                         </button>
@@ -236,12 +245,7 @@ export function DocSidebar({
                         onClick={() => setConfirmingId(doc.documentId)}
                         disabled={isDeleting}
                         aria-label={`Delete ${doc.fileName}`}
-                        className={cn(
-                          "mt-0.5 flex size-6 shrink-0 items-center justify-center opacity-50 transition-[opacity,color] focus-visible:opacity-100 group-hover:opacity-100 sm:opacity-0 disabled:opacity-50",
-                          isActive
-                            ? "text-sidebar-accent-foreground/60 hover:text-destructive"
-                            : "text-slate-400 hover:text-red-400"
-                        )}
+                        className="absolute right-1.5 top-1/2 flex size-6 shrink-0 -translate-y-1/2 items-center justify-center rounded-md bg-sidebar/90 text-muted-foreground opacity-60 backdrop-blur-[2px] transition-[opacity,color,background-color] hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 sm:opacity-0 disabled:opacity-50"
                       >
                         {isDeleting ? (
                           <LoaderCircle className="size-3.5 animate-spin" />
@@ -258,62 +262,51 @@ export function DocSidebar({
         )}
       </ScrollArea>
 
-      <div className="mt-auto shrink-0 border-t border-sidebar-border px-4 py-3.5">
-        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate-400">
+      <div className="mt-auto shrink-0 border-t border-sidebar-border px-3 py-3">
+        <p className="mb-2 px-0.5 text-[11px] tabular-nums text-muted-foreground">
           {isAuthenticated ? (
             <>
-              Signed in · <span className="text-slate-200">Unlimited</span>
+              Signed in · <span className="text-sidebar-foreground">Unlimited</span>
             </>
           ) : (
             <>
               Guest ·{" "}
-              <span className="tabular-nums text-slate-200">
-                {remainingChats ?? 0}/3 chats left
+              <span className="text-sidebar-foreground">
+                {remainingChats ?? 0} of 3 chats left
               </span>
             </>
           )}
         </p>
 
         {isAuthenticated ? (
-          <div className="mt-2.5 flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <div
               title={userEmail ?? "Signed in"}
-              className="flex min-w-0 flex-1 items-center gap-2 py-0.5"
+              className="flex min-w-0 flex-1 items-center gap-2"
             >
-              <span className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[11px] font-medium text-sidebar-accent-foreground">
                 {(userEmail ?? "U").slice(0, 1).toUpperCase()}
               </span>
-              <span className="truncate text-[12px] text-slate-200">
+              <span className="truncate text-[12.5px] text-sidebar-foreground">
                 {userEmail ?? "Signed in"}
               </span>
             </div>
             <button
               type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle theme"
-              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
-            >
-              {theme === "dark" ? (
-                <Sun className="size-3.5" />
-              ) : (
-                <Moon className="size-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={onSignOut}
               aria-label="Sign out"
-              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+              title="Sign out"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <LogOut className="size-3.5" />
             </button>
           </div>
         ) : (
-          <div className="mt-2.5 flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onSignIn}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 border border-sidebar-border bg-white/[0.04] text-[12px] font-medium text-slate-100 transition-colors hover:bg-white/[0.1]"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-sidebar-border bg-card/50 text-[12.5px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <LogIn className="size-3.5" />
               Log in
@@ -321,22 +314,9 @@ export function DocSidebar({
             <button
               type="button"
               onClick={onSignUp}
-              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 bg-sidebar-primary text-[12px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-sidebar-primary text-[12.5px] font-medium text-sidebar-primary-foreground transition-opacity hover:opacity-90"
             >
-              <UserPlus className="size-3.5" />
               Sign up
-            </button>
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle theme"
-              className="flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
-            >
-              {theme === "dark" ? (
-                <Sun className="size-3.5" />
-              ) : (
-                <Moon className="size-3.5" />
-              )}
             </button>
           </div>
         )}

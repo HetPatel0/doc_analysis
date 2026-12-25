@@ -15,28 +15,26 @@ import { cn } from "@/lib/utils";
 
 /**
  * Same silhouette as the first PDF page, used while the workspace snapshot or
- * the viewer chunk is still loading. Keeping the pane occupied with paper
- * avoids the blank pane that used to flash before the document appeared.
+ * the viewer chunk is still loading.
  */
 function PaperPlaceholder() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
-      <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-border bg-card px-4">
-        <div className="flex items-center gap-4">
-          <div className="h-3 w-16 animate-pulse bg-border" />
-          <div className="h-3 w-14 animate-pulse bg-border/60" />
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/80 bg-background px-4">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-28 animate-pulse rounded-lg bg-secondary" />
         </div>
-        <div className="h-3 w-28 animate-pulse bg-border/60" />
+        <div className="h-3 w-28 animate-pulse rounded bg-secondary" />
       </div>
       <div className="flex min-h-0 flex-1 justify-center px-5 py-6">
-        <div className="flex h-full w-full max-w-[980px] flex-col gap-4 border border-border bg-card p-8">
-          <div className="h-5 w-2/5 animate-pulse bg-border" />
-          <div className="h-3 w-full animate-pulse bg-border/70" />
-          <div className="h-3 w-11/12 animate-pulse bg-border/70" />
-          <div className="h-3 w-4/5 animate-pulse bg-border/70" />
-          <div className="mt-4 h-24 w-full animate-pulse border-l-2 border-primary/40 bg-accent/40" />
-          <div className="h-3 w-full animate-pulse bg-border/60" />
-          <div className="h-3 w-5/6 animate-pulse bg-border/60" />
+        <div className="flex h-full w-full max-w-[980px] flex-col gap-4 rounded-md border border-border bg-card p-8 shadow-paper">
+          <div className="h-5 w-2/5 animate-pulse rounded bg-secondary" />
+          <div className="h-3 w-full animate-pulse rounded bg-secondary/80" />
+          <div className="h-3 w-11/12 animate-pulse rounded bg-secondary/80" />
+          <div className="h-3 w-4/5 animate-pulse rounded bg-secondary/80" />
+          <div className="mt-4 h-24 w-full animate-pulse rounded-lg bg-secondary/60" />
+          <div className="h-3 w-full animate-pulse rounded bg-secondary/70" />
+          <div className="h-3 w-5/6 animate-pulse rounded bg-secondary/70" />
         </div>
       </div>
     </div>
@@ -113,23 +111,20 @@ export function DocumentPanel({
   }
 
   if (!document) {
-    // While the workspace snapshot is still in flight, show a paper-shaped
-    // placeholder instead of the empty state. Without it the pane says
-    // "No document selected" and then swaps to a PDF, which reads as flicker.
     if (isLoading) {
       return <PaperPlaceholder />;
     }
 
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-muted px-6 text-center">
-        <div className="flex size-10 items-center justify-center border border-border bg-card">
+        <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-composer">
           <FileText className="size-4 text-muted-foreground" />
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-[13.5px] font-semibold text-foreground">
+          <p className="text-[14px] font-medium text-foreground">
             No document selected
           </p>
-          <p className="max-w-xs text-[12px] leading-5 text-muted-foreground">
+          <p className="max-w-xs text-[12.5px] leading-relaxed text-muted-foreground">
             Upload a PDF, DOCX, TXT, or Markdown file to inspect it side by side
             with citation-linked answers.
           </p>
@@ -145,18 +140,22 @@ export function DocumentPanel({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted">
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
-        <div role="tablist" aria-label="Document view" className="flex h-full shrink-0 items-center gap-5">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3.5">
+        <div
+          role="tablist"
+          aria-label="Document view"
+          className="flex shrink-0 items-center rounded-lg bg-secondary/90 p-0.5"
+        >
           <button
             type="button"
             role="tab"
             onClick={() => selectTab("document")}
             aria-selected={tab === "document"}
             className={cn(
-              "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
+              "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-medium transition-all",
               tab === "document"
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             {viewerLabel}
@@ -168,10 +167,10 @@ export function DocumentPanel({
             onClick={() => selectTab("insights")}
             aria-selected={tab === "insights"}
             className={cn(
-              "relative flex h-full items-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
+              "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-medium transition-all",
               tab === "insights"
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             Insights
@@ -181,7 +180,7 @@ export function DocumentPanel({
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           <p
             title={document.fileName}
-            className="hidden min-w-0 truncate font-mono text-[10px] tracking-[0.02em] text-muted-foreground sm:block"
+            className="hidden min-w-0 truncate text-[12px] text-muted-foreground sm:block"
           >
             {document.fileName}
           </p>
@@ -195,7 +194,7 @@ export function DocumentPanel({
                     onDelete();
                   }}
                   disabled={isDeleting}
-                  className="inline-flex h-7 items-center bg-destructive px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="inline-flex h-7 items-center rounded-md bg-destructive px-2.5 text-[12px] font-medium text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {isDeleting ? "Deleting…" : "Confirm"}
                 </button>
@@ -203,7 +202,7 @@ export function DocumentPanel({
                   type="button"
                   onClick={() => setConfirmingDeleteId(null)}
                   disabled={isDeleting}
-                  className="inline-flex h-7 items-center border border-border px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 >
                   Cancel
                 </button>
@@ -214,7 +213,8 @@ export function DocumentPanel({
                 onClick={() => setConfirmingDeleteId(document.documentId)}
                 disabled={isDeleting}
                 aria-label="Delete document"
-                className="flex size-7 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+                title="Delete document"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {isDeleting ? (
                   <LoaderCircle className="size-3.5 animate-spin" />
@@ -234,20 +234,15 @@ export function DocumentPanel({
             tab === "document" ? "flex" : "hidden"
           )}
         >
-          {/*
-           * The uploaded file exists as soon as the backend accepts it, so the
-           * document can open while indexing continues. Only a failed or
-           * stalled document has no usable indexing state.
-           */}
           {document.status === "failed" || document.stalled ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
               <LoaderCircle
                 className={cn(
                   "size-4 text-muted-foreground/60",
                   isRetrying && "animate-spin"
                 )}
               />
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {document.status === "failed"
                   ? document.error || "This document could not be indexed."
                   : "Indexing stopped making progress."}
@@ -257,7 +252,7 @@ export function DocumentPanel({
                   type="button"
                   onClick={onRetry}
                   disabled={isRetrying}
-                  className="mt-1 border border-border px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg border border-border-strong bg-card px-3 py-1.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isRetrying ? "Retrying…" : "Retry indexing"}
                 </button>

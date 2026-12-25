@@ -613,7 +613,7 @@ export function PdfViewer({
               setLoadError(null);
               setReloadKey((current) => current + 1);
             }}
-            className="mt-1 border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="mt-1 rounded-lg border border-border-strong bg-card px-3 py-1.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-secondary"
           >
             Try again
           </button>
@@ -684,7 +684,7 @@ export function PdfViewer({
                       onRenderSuccess={handlePageRenderSuccess}
                       onRenderTextLayerSuccess={handleTextLayerComplete}
                       onRenderTextLayerError={handleTextLayerComplete}
-                      className="block border border-border bg-white"
+                      className="block overflow-hidden rounded-md border border-border bg-white shadow-paper"
                     />
                   </Document>
                 ) : null}
@@ -698,7 +698,7 @@ export function PdfViewer({
         <div
           role="search"
           aria-label="Search inside PDF"
-          className="flex h-9 shrink-0 items-center gap-1 border-t border-border bg-card px-2.5"
+          className="flex h-10 shrink-0 items-center gap-1.5 border-t border-border/80 bg-background px-3"
         >
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
@@ -709,14 +709,14 @@ export function PdfViewer({
             onKeyDown={handleSearchKeyDown}
             placeholder="Find in PDF…"
             aria-label="Search text in PDF"
-            className="h-7 min-w-0 flex-1 bg-transparent px-1 text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
+            className="h-7 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground/70 outline-none"
           />
 
           {searchCountLabel ? (
             <span
               aria-live="polite"
               data-pdf-search-count
-              className="shrink-0 px-1 font-mono text-[10px] tabular-nums text-muted-foreground"
+              className="shrink-0 px-1 font-mono text-[11px] tabular-nums text-muted-foreground"
             >
               {searchCountLabel}
             </span>
@@ -727,7 +727,7 @@ export function PdfViewer({
             onClick={() => stepSearchMatch(-1)}
             disabled={activeMatches.length === 0}
             aria-label="Previous match"
-            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronUp className="size-3.5" />
           </button>
@@ -737,7 +737,7 @@ export function PdfViewer({
             onClick={() => stepSearchMatch(1)}
             disabled={activeMatches.length === 0}
             aria-label="Next match"
-            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronDown className="size-3.5" />
           </button>
@@ -746,26 +746,26 @@ export function PdfViewer({
             type="button"
             onClick={closeSearch}
             aria-label="Close search"
-            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>
         </div>
       ) : null}
 
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-3">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-background px-3">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => onPageChange(clampPage(effectivePage - 1))}
             disabled={effectivePage <= 1}
             aria-label="Previous page"
-            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronLeft className="size-3.5" />
           </button>
 
-          <div className="flex items-center font-mono text-[10px] text-muted-foreground">
+          <div className="flex items-center text-[12px] text-muted-foreground">
             <input
               type="number"
               min={1}
@@ -773,9 +773,9 @@ export function PdfViewer({
               value={effectivePage}
               onChange={(event) => handlePageInput(event.target.value)}
               aria-label="Page number"
-              className="h-7 w-9 bg-transparent text-center text-[12px] tabular-nums text-foreground [appearance:textfield] hover:bg-foreground/[0.06] focus:bg-foreground/[0.06] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-7 w-9 rounded-md bg-transparent text-center font-mono text-[12px] tabular-nums text-foreground [appearance:textfield] hover:bg-secondary focus:bg-secondary [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-            <span className="px-0.5 text-[12px] tabular-nums">/ {numPages || "–"}</span>
+            <span className="px-0.5 font-mono text-[12px] tabular-nums">/ {numPages || "–"}</span>
           </div>
 
           <button
@@ -783,7 +783,7 @@ export function PdfViewer({
             onClick={() => onPageChange(clampPage(effectivePage + 1))}
             disabled={!numPages || effectivePage >= numPages}
             aria-label="Next page"
-            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronRight className="size-3.5" />
           </button>
@@ -796,10 +796,10 @@ export function PdfViewer({
             aria-label="Find in PDF"
             aria-pressed={isSearchOpen}
             className={cn(
-              "mr-0.5 flex size-7 items-center justify-center transition-colors",
+              "mr-0.5 flex size-7 items-center justify-center rounded-md transition-colors",
               isSearchOpen
                 ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
           >
             <Search className="size-3.5" />
@@ -810,7 +810,7 @@ export function PdfViewer({
             onClick={() => adjustZoom(-ZOOM_STEP)}
             disabled={zoom <= MIN_ZOOM}
             aria-label="Zoom out"
-            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <Minus className="size-3.5" />
           </button>
@@ -819,7 +819,7 @@ export function PdfViewer({
             type="button"
             onClick={() => setZoom(1)}
             aria-label="Reset zoom"
-            className="h-7 min-w-10 px-1.5 font-mono text-[10px] tabular-nums text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="h-7 min-w-11 rounded-md px-1.5 font-mono text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -829,7 +829,7 @@ export function PdfViewer({
             onClick={() => adjustZoom(ZOOM_STEP)}
             disabled={zoom >= MAX_ZOOM}
             aria-label="Zoom in"
-            className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
             <Plus className="size-3.5" />
           </button>
@@ -839,7 +839,7 @@ export function PdfViewer({
             target="_blank"
             rel="noreferrer"
             aria-label="Open PDF in a new tab"
-            className="ml-1 flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className="ml-1 flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <ExternalLink className="size-3.5" />
           </a>

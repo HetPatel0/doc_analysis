@@ -19,21 +19,18 @@ export default function Error({
 
   return (
     <main className="app-canvas flex h-[100dvh] items-center justify-center px-4">
-      <div className="glass-strong flex max-w-md flex-col items-center gap-4 px-6 py-10 text-center shadow-[0_40px_120px_-48px_rgba(0,0,0,0.55)]">
+      <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border-strong bg-card px-6 py-8 text-center shadow-popover">
         <div className="space-y-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
-            Unexpected error
-          </p>
-          <p className="text-lg font-semibold tracking-tight text-foreground">
+          <h1 className="text-[16px] font-semibold tracking-tight text-foreground">
             Something went wrong
-          </p>
-          <p className="text-sm leading-6 text-muted-foreground">
+          </h1>
+          <p className="text-[13.5px] leading-relaxed text-muted-foreground">
             The app hit an unexpected error. You can try again, and the issue has
             been reported.
           </p>
         </div>
-        <Button onClick={() => unstable_retry()}>
-          <RotateCcw className="size-4" />
+        <Button onClick={() => unstable_retry()} className="rounded-lg">
+          <RotateCcw className="size-3.5" />
           Try again
         </Button>
       </div>

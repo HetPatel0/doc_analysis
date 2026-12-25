@@ -290,7 +290,7 @@ test.describe("F01 PDF text layer, search & citation highlighting", () => {
     await expect(citationMark).toContainText(/reciprocal rank fusion/i);
     await page.getByRole("button", { name: "Reset zoom" }).click();
 
-    // Verify Drafting Vellum flat styling on hit marks (0px radius, no shadow)
+    // Verify subtle inline hit marks have visible tint and no shadow
     const hitStyle = await citationMark.first().evaluate((el) => {
       const style = getComputedStyle(el);
       return {
@@ -299,7 +299,6 @@ test.describe("F01 PDF text layer, search & citation highlighting", () => {
         backgroundColor: style.backgroundColor,
       };
     });
-    expect(hitStyle.borderRadius).toBe("0px");
     expect(hitStyle.boxShadow).toBe("none");
     expect(hitStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 

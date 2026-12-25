@@ -34,15 +34,15 @@ type CitationChipProps = {
 function formatCoordinateHeader(citation: Citation): string {
   const parts: string[] = [];
   if (citation.page) {
-    parts.push(`PAGE ${citation.page}`);
+    parts.push(`Page ${citation.page}`);
   }
   if (citation.chunk) {
-    parts.push(`CHUNK ${citation.chunk}`);
+    parts.push(`Chunk ${citation.chunk}`);
   }
   if (parts.length === 0) {
-    return "EXACT EXCERPT";
+    return "Source excerpt";
   }
-  return `EXACT EXCERPT · ${parts.join(", ")}`;
+  return parts.join(" · ");
 }
 
 function formatCopyText(
@@ -66,9 +66,8 @@ function formatCopyText(
 }
 
 /**
- * Clickable citation coordinate chip with a flat, 0px Drafting Vellum quote
- * card on hover (150ms delay), keyboard focus, or first mobile tap when the
- * citation carries a source snippet.
+ * Subtle rounded citation pill with a floating quote preview popover on hover,
+ * keyboard focus, or first mobile tap when a source snippet is present.
  */
 export function CitationChip({
   citation,
@@ -157,7 +156,7 @@ export function CitationChip({
     );
     const cardHeight = cardRef.current?.offsetHeight ?? 156;
 
-    const spaceAbove = rect.top - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - Math.max(VIEWPORT_MARGIN, 56);
     const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
     const placement: "above" | "below" =
       spaceAbove >= cardHeight + GAP || spaceAbove >= spaceBelow
@@ -313,7 +312,7 @@ export function CitationChip({
         onKeyDown={handleTriggerKeyDown}
         onClick={handleTriggerClick}
         className={cn(
-          "border border-primary/25 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground",
+          "inline-flex cursor-pointer items-center rounded-full border border-border-strong bg-secondary/90 px-2 py-[1px] font-sans text-[11px] font-medium leading-[1.45] tabular-nums text-foreground/80 transition-colors hover:border-evidence/40 hover:bg-accent hover:text-accent-foreground focus-visible:border-evidence/50 focus-visible:bg-accent focus-visible:text-accent-foreground",
           className
         )}
       >
@@ -340,41 +339,41 @@ export function CitationChip({
                 width: `min(${CARD_MAX_WIDTH}px, calc(100vw - ${VIEWPORT_MARGIN * 2}px))`,
                 visibility: position ? "visible" : "hidden",
               }}
-              className="z-50 border border-primary bg-card text-card-foreground"
+              className="z-50 overflow-hidden rounded-xl border border-border-strong bg-popover text-popover-foreground shadow-popover"
             >
-              <div className="border-b border-border bg-secondary px-3 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] tabular-nums text-muted-foreground">
-                {formatCoordinateHeader(citation)}
+              <div className="flex items-center justify-between px-3.5 pb-1 pt-3 text-[11.5px] font-medium tabular-nums text-muted-foreground">
+                <span>{formatCoordinateHeader(citation)}</span>
               </div>
 
-              <div className="px-3 py-2.5">
-                <blockquote className="m-0 border-l-2 border-primary/40 pl-2.5 font-sans text-[12.5px] leading-[1.6] text-foreground">
-                  {snippet}
+              <div className="px-3.5 pb-3 pt-1">
+                <blockquote className="m-0 rounded-lg bg-secondary/60 px-3 py-2 font-sans text-[13px] leading-relaxed text-foreground/95">
+                  “{snippet}”
                 </blockquote>
               </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-border bg-background px-3 py-2">
+              <div className="flex items-center justify-end gap-1.5 border-t border-border px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyQuote()}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 font-sans text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  {copied ? (
+                    <Check className="size-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
+                  {copied ? "Copied" : "Copy quote"}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     closeImmediately();
                     onClick(citation);
                   }}
-                  className="inline-flex h-7 items-center gap-1.5 bg-primary px-2.5 font-sans text-[11.5px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-sans text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   <ArrowUpRight className="size-3.5" />
                   Jump &amp; highlight
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyQuote()}
-                  className="inline-flex h-7 items-center gap-1.5 border border-border bg-card px-2.5 font-sans text-[11.5px] font-medium text-foreground transition-colors hover:bg-muted"
-                >
-                  {copied ? (
-                    <Check className="size-3.5 text-primary" />
-                  ) : (
-                    <Copy className="size-3.5" />
-                  )}
-                  {copied ? "Copied" : "Copy quote"}
                 </button>
               </div>
             </div>,
