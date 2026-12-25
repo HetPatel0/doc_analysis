@@ -87,11 +87,15 @@ export function withWorkspaceRoute<TParams = Record<string, never>>(
         const response = await handler({ request, actor, params });
         return attachRequestId(applyActorCookies(actor, response), requestId);
       } catch (error) {
-        const status = error instanceof AppError ? error.status : 500;
-        const detail =
+        const isAppError = error instanceof AppError;
+        const status = isAppError ? error.status : 500;
+        const internalDetail =
           error instanceof Error
             ? error.message
             : "An unexpected error occurred.";
+        const clientDetail = isAppError
+          ? error.message
+          : "An unexpected error occurred.";
 
         if (status >= 500) {
           logServerEvent("error", {
@@ -101,7 +105,7 @@ export function withWorkspaceRoute<TParams = Record<string, never>>(
             path: routePath,
             status_code: status,
             actor_type: actor?.type ?? "unknown",
-            error: detail,
+            error: internalDetail,
           });
           Sentry.withScope((scope) => {
             scope.setTag("request_id", requestId);
@@ -115,7 +119,7 @@ export function withWorkspaceRoute<TParams = Record<string, never>>(
           });
         }
 
-        const response = NextResponse.json({ detail }, { status });
+        const response = NextResponse.json({ detail: clientDetail }, { status });
         return attachRequestId(
           actor ? applyActorCookies(actor, response) : response,
           requestId
