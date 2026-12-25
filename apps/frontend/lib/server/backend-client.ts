@@ -129,7 +129,7 @@ export function createBackendClient(
       return await fetchFn(`${baseUrl}${path}`, { ...init, headers });
     } catch {
       throw new UpstreamError(
-        `Could not reach the document service. The backend service is unreachable at ${baseUrl}.`,
+        "Could not reach the document service. Please try again in a moment.",
         503
       );
     }

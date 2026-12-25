@@ -5,6 +5,7 @@ import { importDocumentForActor } from "@/lib/server/workspace";
 import { isValidImportUrl } from "@/lib/upload";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export const POST = withWorkspaceRoute(
   {

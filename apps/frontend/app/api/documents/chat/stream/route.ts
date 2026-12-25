@@ -4,6 +4,7 @@ import { withWorkspaceRoute } from "@/lib/server/route";
 import { streamChatForActor } from "@/lib/server/workspace";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export const POST = withWorkspaceRoute(
   {

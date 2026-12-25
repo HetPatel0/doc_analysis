@@ -56,6 +56,7 @@ def _warm_dependencies() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_production_config()
     settings.ensure_storage_dirs()
     if settings.warm_on_startup:
         threading.Thread(

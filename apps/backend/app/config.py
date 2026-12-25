@@ -24,6 +24,8 @@ class Settings:
     """Central place for every environment-driven setting."""
 
     base_dir: Path = Path(__file__).resolve().parent.parent
+    environment: str = os.getenv("BOOKIFY_ENV", "development").lower()
+    storage_backend: str = os.getenv("BOOKIFY_STORAGE_BACKEND", "local").lower()
     storage_dir: Path = Path(os.getenv("BOOKIFY_STORAGE_DIR", str(base_dir)))
     uploads_dir: Path = Path(
         os.getenv("BOOKIFY_UPLOADS_DIR", str(storage_dir / "uploads"))
@@ -31,6 +33,16 @@ class Settings:
     vectorstores_dir: Path = Path(
         os.getenv("BOOKIFY_VECTORSTORES_DIR", str(storage_dir / "vectorstores"))
     )
+
+    # S3-compatible object storage (Supabase Storage, Cloudflare R2, AWS S3).
+    # Used when BOOKIFY_STORAGE_BACKEND=s3; switching providers is env-only.
+    s3_endpoint_url: str = os.getenv("S3_ENDPOINT_URL", "")
+    s3_region: str = os.getenv("S3_REGION", "auto")
+    s3_bucket: str = os.getenv("S3_BUCKET", "")
+    s3_access_key_id: str = os.getenv("S3_ACCESS_KEY_ID", "")
+    s3_secret_access_key: str = os.getenv("S3_SECRET_ACCESS_KEY", "")
+    s3_prefix: str = os.getenv("S3_PREFIX", "").strip("/")
+    s3_force_path_style: bool = _flag("S3_FORCE_PATH_STYLE", "true")
 
     # Chunking. ``recursive`` is the historical size-based splitter and stays
     # the default; ``semantic`` groups sentences at topic boundaries.
@@ -120,12 +132,44 @@ class Settings:
     log_format: str = os.getenv("BOOKIFY_LOG_FORMAT", "json").lower()
 
     @property
+    def is_production(self) -> bool:
+        return self.environment in {"prod", "production"}
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
+    def validate_production_config(self) -> None:
+        """Fail fast on unsafe or incomplete production configuration."""
+        if self.storage_backend not in {"local", "s3"}:
+            raise RuntimeError(
+                f"Invalid BOOKIFY_STORAGE_BACKEND={self.storage_backend!r}. "
+                "Expected 'local' or 's3'."
+            )
+        if self.storage_backend == "s3":
+            missing = [
+                name
+                for name, value in (
+                    ("S3_BUCKET", self.s3_bucket),
+                    ("S3_ACCESS_KEY_ID", self.s3_access_key_id),
+                    ("S3_SECRET_ACCESS_KEY", self.s3_secret_access_key),
+                )
+                if not value
+            ]
+            if missing:
+                raise RuntimeError(
+                    "BOOKIFY_STORAGE_BACKEND=s3 is missing required env vars: "
+                    + ", ".join(missing)
+                )
+        if self.is_production and not self.api_secret:
+            raise RuntimeError(
+                "BOOKIFY_API_SECRET must be set when BOOKIFY_ENV=production."
+            )
+
     def ensure_storage_dirs(self) -> None:
-        self.uploads_dir.mkdir(parents=True, exist_ok=True)
-        self.vectorstores_dir.mkdir(parents=True, exist_ok=True)
+        if self.storage_backend == "local":
+            self.uploads_dir.mkdir(parents=True, exist_ok=True)
+            self.vectorstores_dir.mkdir(parents=True, exist_ok=True)
 
 
 settings = Settings()

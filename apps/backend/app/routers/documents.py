@@ -8,14 +8,16 @@ from fastapi import (
     Depends,
     File,
     Query,
+    Request,
     Response,
     UploadFile,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from app.schemas import DocumentStatusResponse, UrlImportRequest
 from app.security import require_backend_auth
 from app.services import documents
+from app.services.object_storage import get_object_storage
 
 router = APIRouter(tags=["documents"])
 
@@ -38,6 +40,7 @@ def _schedule_indexing(
 )
 def get_document_file(
     document_id: str,
+    request: Request,
     view: Literal["raw", "text"] = Query(default="raw"),
 ) -> Response:
     if view == "text":
@@ -51,14 +54,32 @@ def get_document_file(
             },
         )
 
-    upload_path, media_type, file_name = documents.get_document_file(document_id)
-    return FileResponse(
-        upload_path,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'inline; filename="{file_name}"',
-            "Cache-Control": "private, max-age=86400, immutable",
-        },
+    storage = get_object_storage()
+    if storage.is_local:
+        upload_path, media_type, file_name = documents.get_document_file(document_id)
+        return FileResponse(
+            upload_path,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'inline; filename="{file_name}"',
+                "Cache-Control": "private, max-age=86400, immutable",
+            },
+        )
+
+    stream, media_type, file_name = documents.get_document_file_stream(
+        document_id,
+        range_header=request.headers.get("range"),
+        if_range_header=request.headers.get("if-range"),
+    )
+    headers = dict(stream.headers)
+    if stream.status_code != 416:
+        headers["Content-Disposition"] = f'inline; filename="{file_name}"'
+        headers["Cache-Control"] = "private, max-age=86400, immutable"
+    return StreamingResponse(
+        stream.chunks,
+        status_code=stream.status_code,
+        media_type=media_type if stream.status_code != 416 else None,
+        headers=headers,
     )
 
 
