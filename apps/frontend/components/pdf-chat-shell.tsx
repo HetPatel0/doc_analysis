@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
+  BookOpen,
   Link2,
   LoaderCircle,
   LogIn,
@@ -312,11 +313,11 @@ export default function PdfChatShell() {
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar px-3 text-sidebar-foreground xl:hidden">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex size-6 shrink-0 items-center justify-center bg-sidebar-primary font-mono text-[10px] font-semibold text-sidebar-primary-foreground">
-              B
+        {/* Tablet / mobile top bar */}
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 text-sidebar-foreground xl:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+              <BookOpen className="size-3.5" strokeWidth={2} />
             </div>
             {documents.length > 1 ? (
               <select
@@ -325,36 +326,36 @@ export default function PdfChatShell() {
                   void handleSelectDocument(event.target.value)
                 }
                 aria-label="Switch document"
-                className="max-w-[170px] truncate border border-sidebar-border bg-white/[0.06] px-2 py-1 text-[11.5px] text-white outline-none"
+                className="min-w-0 max-w-[200px] flex-1 truncate rounded-md border border-border-strong bg-background/60 px-2 py-1 text-[12px] font-medium text-foreground outline-none"
               >
                 {documents.map((doc) => (
                   <option
                     key={doc.documentId}
                     value={doc.documentId}
-                    className="bg-sidebar text-white"
+                    className="bg-card text-foreground"
                   >
                     {doc.fileName}
                   </option>
                 ))}
               </select>
             ) : (
-              <p className="truncate text-[13.5px] font-semibold tracking-tight text-white">
+              <p className="truncate text-[13.5px] font-semibold tracking-tight text-sidebar-accent-foreground">
                 Bookify
               </p>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               {theme === "dark" ? (
-                <Sun className="size-4" />
+                <Sun className="size-3.5" />
               ) : (
-                <Moon className="size-4" />
+                <Moon className="size-3.5" />
               )}
             </button>
             <button
@@ -362,28 +363,28 @@ export default function PdfChatShell() {
               onClick={() => setShowUrlImport(true)}
               disabled={uploadDisabled}
               aria-label="Import URL"
-              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:opacity-40"
             >
-              <Link2 className="size-4" />
+              <Link2 className="size-3.5" />
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadDisabled}
               aria-label="Add document"
-              className="flex size-8 items-center justify-center text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:opacity-40"
             >
               {isPreparing ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
-                <Plus className="size-4" />
+                <Plus className="size-3.5" />
               )}
             </button>
             {isAuthenticated ? (
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="flex h-8 items-center px-2 text-[12px] font-medium text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="flex h-7 items-center rounded-md px-2 text-[12px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               >
                 Sign out
               </button>
@@ -391,7 +392,7 @@ export default function PdfChatShell() {
               <button
                 type="button"
                 onClick={() => openAuth("sign-in")}
-                className="flex h-7 items-center gap-1.5 bg-sidebar-primary px-2.5 text-[12px] font-medium text-sidebar-primary-foreground"
+                className="flex h-7 items-center gap-1 rounded-lg bg-sidebar-primary px-2.5 text-[12px] font-medium text-sidebar-primary-foreground transition-opacity hover:opacity-90"
               >
                 <LogIn className="size-3.5" />
                 Log in
@@ -402,36 +403,38 @@ export default function PdfChatShell() {
 
         {/* Mobile pane switcher — only shown when a document is active */}
         {document ? (
-          <div
-            role="tablist"
-            aria-label="Workspace view"
-            className="flex shrink-0 border-b border-border bg-card md:hidden"
-          >
-            {(["chat", "document"] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                onClick={() => setMobileTab(tab)}
-                aria-selected={mobileTab === tab}
-                className={cn(
-                  "flex h-9 flex-1 items-center justify-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
-                  mobileTab === tab
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span>{tab === "chat" ? "Chat" : "Document"}</span>
-                {tab === "document" &&
-                (isPdfDocument(document) || viewerChunk) ? (
-                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                    {isPdfDocument(document)
-                      ? `p. ${viewerPage}`
-                      : `chunk ${viewerChunk}`}
-                  </span>
-                ) : null}
-              </button>
-            ))}
+          <div className="shrink-0 border-b border-border bg-background px-3 py-2 md:hidden">
+            <div
+              role="tablist"
+              aria-label="Workspace view"
+              className="flex rounded-lg bg-secondary p-0.5"
+            >
+              {(["chat", "document"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  onClick={() => setMobileTab(tab)}
+                  aria-selected={mobileTab === tab}
+                  className={cn(
+                    "flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium transition-all",
+                    mobileTab === tab
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <span>{tab === "chat" ? "Chat" : "Document"}</span>
+                  {tab === "document" &&
+                  (isPdfDocument(document) || viewerChunk) ? (
+                    <span className="font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                      {isPdfDocument(document)
+                        ? `p. ${viewerPage}`
+                        : `chunk ${viewerChunk}`}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
 
@@ -439,7 +442,7 @@ export default function PdfChatShell() {
           <section
             className={cn(
               "min-h-0 min-w-0 flex-1 bg-background md:flex",
-              document && "border-r border-border",
+              document && "md:border-r md:border-border",
               !document || mobileTab === "chat" ? "flex" : "hidden"
             )}
           >

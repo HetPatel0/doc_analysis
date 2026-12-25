@@ -187,20 +187,20 @@ export function TextViewer({ documentId, chunk }: TextViewerProps) {
 
   return (
     <ScrollArea className="min-h-0 flex-1" viewportRef={viewportRef}>
-      <div className="mx-auto w-full max-w-[760px] px-6 py-8">
+      <div className="mx-auto w-full max-w-[760px] px-5 py-6">
         <article
           ref={containerRef}
-          className="flex flex-col gap-1 text-[13.5px] leading-7 text-foreground/90"
+          className="flex flex-col gap-1 rounded-xl border border-border bg-card px-6 py-7 text-[13.5px] leading-[1.75] text-foreground/90 shadow-paper"
         >
           {segments.map((segment, index) => (
             <div
               key={`${segment.chunk ?? "body"}-${index}`}
               data-chunk={segment.chunk ?? undefined}
               className={cn(
-                "whitespace-pre-wrap break-words px-2 py-0.5 transition-colors",
+                "whitespace-pre-wrap break-words rounded-md px-2.5 py-1 transition-colors",
                 segment.chunk !== null &&
                   segment.chunk === chunk &&
-                  "bg-amber-500/10 ring-1 ring-amber-500/20"
+                  "bg-accent text-foreground ring-1 ring-evidence/30"
               )}
             >
               {segment.text}

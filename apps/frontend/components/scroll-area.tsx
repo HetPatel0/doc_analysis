@@ -252,7 +252,7 @@ export function ScrollArea({
           onPointerCancel={handleThumbPointerUp}
           className="absolute inset-x-0 top-0 cursor-grab touch-none opacity-0 transition-opacity duration-200 active:cursor-grabbing"
         >
-          <div className="ml-auto h-full w-[3px] bg-foreground/30 transition-colors hover:bg-foreground/50" />
+          <div className="ml-auto h-full w-[4px] rounded-full bg-foreground/20 transition-colors hover:bg-foreground/35" />
         </div>
       </div>
     </div>

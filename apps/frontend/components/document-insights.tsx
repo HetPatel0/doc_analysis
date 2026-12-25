@@ -12,8 +12,8 @@ type DocumentInsightsProps = {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 py-5 first:pt-0 last:pb-0">
-      <h2 className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
+    <section className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0">
+      <h2 className="text-[12.5px] font-semibold tracking-tight text-foreground">
         {title}
       </h2>
       {children}
@@ -37,23 +37,29 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
   if (!hasInsights) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <Sparkles className="size-4 text-muted-foreground/50" />
-        <p className="text-[13px] font-medium text-foreground">No insights yet</p>
-        <p className="max-w-xs text-[11.5px] leading-5 text-muted-foreground">
-          {document.status === "ready"
-            ? "A summary was not generated for this document. Re-uploading it will try again."
-            : "A summary, key points, action items, and a short quiz are generated automatically once indexing finishes."}
-        </p>
+        <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-composer">
+          <Sparkles className="size-4 text-muted-foreground" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <p className="text-[14px] font-medium text-foreground">
+            No insights yet
+          </p>
+          <p className="max-w-xs text-[12.5px] leading-relaxed text-muted-foreground">
+            {document.status === "ready"
+              ? "A summary was not generated for this document. Re-uploading it will try again."
+              : "A summary, key points, action items, and a short quiz are generated automatically once indexing finishes."}
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <ScrollArea className="flex-1">
-      <div className="divide-y divide-border px-5 py-5">
+      <div className="divide-y divide-border px-6 py-6">
         {summary ? (
           <Section title="Summary">
-            <p className="whitespace-pre-wrap text-[13.5px] leading-6 text-foreground/85">
+            <p className="whitespace-pre-wrap text-[13.5px] leading-[1.68] text-foreground/85">
               {summary}
             </p>
           </Section>
@@ -65,11 +71,11 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
               {keyPoints.map((point) => (
                 <li
                   key={point}
-                  className="flex gap-3 text-[13.5px] leading-6 text-foreground/85"
+                  className="flex gap-3 text-[13.5px] leading-[1.65] text-foreground/85"
                 >
                   <span
                     aria-hidden
-                    className="mt-2.5 size-1 shrink-0 rounded-full bg-foreground/30"
+                    className="mt-[10px] size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
                   />
                   <span>{point}</span>
                 </li>
@@ -84,11 +90,11 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
               {actionItems.map((item) => (
                 <li
                   key={item}
-                  className="flex gap-3 text-[13.5px] leading-6 text-foreground/85"
+                  className="flex gap-3 text-[13.5px] leading-[1.65] text-foreground/85"
                 >
                   <span
                     aria-hidden
-                    className="mt-2 size-3 shrink-0 bg-foreground/[0.1]"
+                    className="mt-[7px] size-3.5 shrink-0 rounded-[4px] border border-border-strong bg-card"
                   />
                   <span>{item}</span>
                 </li>
@@ -99,15 +105,18 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
 
         {quiz.length > 0 ? (
           <Section title="Quick quiz">
-            <ol className="flex flex-col gap-4">
+            <ol className="flex flex-col gap-3">
               {quiz.map((item, index) => {
                 const isOpen = Boolean(openAnswers[index]);
 
                 return (
-                  <li key={`${index}-${item.question}`} className="flex flex-col gap-1.5">
-                    <p className="text-[13.5px] leading-6 text-foreground/90">
-                      <span className="mr-2 font-mono text-[10px] tabular-nums text-muted-foreground">
-                        {String(index + 1).padStart(2, "0")}
+                  <li
+                    key={`${index}-${item.question}`}
+                    className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5"
+                  >
+                    <p className="text-[13.5px] leading-relaxed text-foreground">
+                      <span className="mr-2 font-mono text-[11.5px] tabular-nums text-muted-foreground">
+                        {index + 1}.
                       </span>
                       {item.question}
                     </p>
@@ -120,17 +129,17 @@ export function DocumentInsights({ document }: DocumentInsightsProps) {
                           [index]: !current[index],
                         }))
                       }
-                      className="inline-flex w-fit items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground"
+                      className="inline-flex w-fit items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                     >
                       {isOpen ? (
-                        <ChevronUp className="size-3" />
+                        <ChevronUp className="size-3.5" />
                       ) : (
-                        <ChevronDown className="size-3" />
+                        <ChevronDown className="size-3.5" />
                       )}
                       {isOpen ? "Hide answer" : "Show answer"}
                     </button>
                     {isOpen ? (
-                      <p className="border-l-2 border-primary/50 bg-card px-3 py-2 text-[12px] leading-5 text-foreground/85">
+                      <p className="rounded-lg bg-secondary/70 px-3 py-2.5 text-[13px] leading-relaxed text-foreground/90">
                         {item.answer || "No answer generated."}
                       </p>
                     ) : null}

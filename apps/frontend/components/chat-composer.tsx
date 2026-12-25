@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, LoaderCircle, Paperclip, Square } from "lucide-react";
+import { ArrowUp, FileText, LoaderCircle, Paperclip, Square } from "lucide-react";
 
 import { Textarea } from "@/components/ui/textarea";
 
@@ -29,8 +29,9 @@ type ChatComposerProps = {
 };
 
 /**
- * Bottom chat input bar with starter prompt chips, attachment trigger,
- * streaming stop control, and keyboard submit handling.
+ * Floating bottom composer modeled after modern human-interface AI workspaces:
+ * soft rounded container, subtle elevation, borderless footer toolbar, and a
+ * circular primary action button.
  */
 export function ChatComposer({
   prompt,
@@ -55,14 +56,14 @@ export function ChatComposer({
       : documentReady
         ? isSending
           ? "Streaming response…"
-          : "Enter to send · Shift + Enter for a new line"
+          : "Enter to send · Shift+Enter for a new line"
         : hasDocument
           ? "Indexing in progress — questions unlock when ready"
           : "PDF, DOCX, TXT, MD · Guest: 1 file, 3 chats";
 
   return (
-    <div className="shrink-0 border-t border-border bg-background px-5 pb-4 pt-3">
-      <div className="mx-auto w-full max-w-[720px]">
+    <div className="shrink-0 bg-gradient-to-t from-background via-background to-background/0 px-5 pb-3.5 pt-2">
+      <div className="mx-auto w-full max-w-[740px]">
         {showStarters ? (
           <div className="mb-2.5 flex flex-wrap gap-1.5">
             {STARTER_PROMPTS.map((item) => (
@@ -70,7 +71,7 @@ export function ChatComposer({
                 key={item}
                 type="button"
                 onClick={() => onPromptChange(item)}
-                className="border border-border bg-card px-2.5 py-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-left text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-secondary hover:text-foreground"
               >
                 {item}
               </button>
@@ -78,7 +79,13 @@ export function ChatComposer({
           </div>
         ) : null}
 
-        <div className="border border-input bg-card transition-colors focus-within:border-primary">
+        <div
+          className={
+            documentReady
+              ? "rounded-2xl border border-border-strong bg-card shadow-composer transition-[border-color,box-shadow] duration-150 focus-within:border-foreground/25 focus-within:ring-2 focus-within:ring-ring/20"
+              : "rounded-2xl border border-border bg-card/70 transition-colors"
+          }
+        >
           <Textarea
             value={prompt}
             onChange={(event) => onPromptChange(event.target.value)}
@@ -104,45 +111,55 @@ export function ChatComposer({
             disabled={
               !documentReady || isSending || (limitReached && !isAuthenticated)
             }
-            className="max-h-40 min-h-[52px] resize-none border-0 bg-transparent px-3.5 py-3 text-[13.5px] leading-6 focus-visible:ring-0"
+            className="max-h-40 min-h-[48px] resize-none border-0 bg-transparent px-4 pb-1 pt-3 text-[14px] leading-relaxed focus-visible:ring-0"
           />
 
-          <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2">
-            <button
-              type="button"
-              onClick={onUploadClick}
-              disabled={uploadDisabled}
-              aria-label={hasDocument ? "Replace document" : "Upload document"}
-              className="flex size-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isPreparing ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <Paperclip className="size-3.5" />
-              )}
-            </button>
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onUploadClick}
+                disabled={uploadDisabled}
+                aria-label={hasDocument ? "Replace document" : "Upload document"}
+                title={hasDocument ? "Replace document" : "Upload document"}
+                className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isPreparing ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <Paperclip className="size-3.5" />
+                )}
+              </button>
 
-            <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground">
-              {documentFileName ?? "No document loaded"}
-            </span>
+              {documentFileName ? (
+                <span className="inline-flex min-w-0 max-w-[260px] items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground">
+                  <FileText className="size-3 shrink-0" />
+                  <span className="truncate">{documentFileName}</span>
+                </span>
+              ) : (
+                <span className="truncate px-1 text-[12px] text-muted-foreground/80">
+                  No document loaded
+                </span>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={isSending ? onStop : onSend}
               disabled={!isSending && !canSend}
               aria-label={isSending ? "Stop generating" : "Send message"}
-              className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
             >
               {isSending ? (
-                <Square className="size-3" />
+                <Square className="size-3 fill-current" />
               ) : (
-                <ArrowUp className="size-4" />
+                <ArrowUp className="size-4" strokeWidth={2.25} />
               )}
             </button>
           </div>
         </div>
 
-        <p className="mt-1.5 px-0.5 font-mono text-[10px] uppercase leading-4 tracking-[0.06em] text-muted-foreground">
+        <p className="mt-2 text-center text-[11px] text-muted-foreground/75">
           {composerHint}
         </p>
       </div>

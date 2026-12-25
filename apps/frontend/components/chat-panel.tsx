@@ -22,8 +22,6 @@ const STATUS_TEXT: Record<DocumentSummary["status"], string> = {
   failed: "Failed",
 };
 
-const SUPPORTED_FORMAT_BADGES = ["PDF", "DOCX", "TXT", "MD", "URL"];
-
 type ChatPanelProps = {
   document: DocumentSummary | null;
   viewerPage: number;
@@ -57,8 +55,8 @@ type ChatPanelProps = {
 };
 
 /**
- * Primary chat workspace pane: dropzone wrapper, document status header,
- * empty onboarding card or message stream, and the bottom composer.
+ * Primary chat workspace pane: dropzone wrapper, quiet document header,
+ * open welcome state or message stream, and floating bottom composer.
  */
 export function ChatPanel({
   document,
@@ -100,6 +98,14 @@ export function ChatPanel({
         : ""
     : "";
 
+  const statusSummary = document
+    ? document.stalled
+      ? "Stalled"
+      : `${STATUS_TEXT[document.status]}${
+          document.chunksIndexed ? ` · ${document.chunksIndexed} chunks` : ""
+        }${locationLabel}`
+    : "Idle";
+
   return (
     <PdfDropzone
       onFile={onFile}
@@ -111,7 +117,7 @@ export function ChatPanel({
       progress={uploadProgress}
       className="flex h-full min-h-0 w-full min-w-0 flex-col"
     >
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-5">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden
@@ -123,35 +129,28 @@ export function ChatPanel({
                   ? "bg-destructive"
                   : document
                     ? "animate-pulse bg-amber-500"
-                    : "bg-muted-foreground/40"
+                    : "bg-muted-foreground/35"
             )}
           />
           <span
             title={document?.fileName ?? "Workspace"}
-            className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight text-foreground"
+            className="min-w-0 truncate text-[13.5px] font-medium tracking-tight text-foreground"
           >
             {document ? document.fileName : "Workspace"}
           </span>
         </div>
+
         <span
           className={cn(
-            "shrink-0 border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] tabular-nums",
+            "shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium tabular-nums",
             document?.status === "failed" || document?.stalled
-              ? "border-destructive/30 bg-destructive/10 text-destructive"
-              : "border-border bg-secondary text-muted-foreground"
+              ? "bg-destructive/10 text-destructive"
+              : "bg-secondary/80 text-muted-foreground"
           )}
         >
-          {document
-            ? document.stalled
-              ? "Stalled"
-              : `${STATUS_TEXT[document.status]}${
-                  document.chunksIndexed
-                    ? ` · ${document.chunksIndexed} chunks`
-                    : ""
-                }${locationLabel}`
-            : "Idle"}
+          {statusSummary}
         </span>
-      </div>
+      </header>
 
       <ScrollArea
         viewportRef={messagesViewportRef}
@@ -160,81 +159,65 @@ export function ChatPanel({
       >
         {isChatEmpty ? (
           <div className="flex h-full items-center justify-center px-6 py-10">
-            <div className="flex w-full max-w-[420px] flex-col border border-border bg-card">
-              <div className="flex flex-col gap-4 p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex size-9 items-center justify-center border border-primary/25 bg-accent text-accent-foreground">
-                    <FileText className="size-4" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {SUPPORTED_FORMAT_BADGES.map((fmt) => (
-                      <span
-                        key={fmt}
-                        className="border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] text-muted-foreground"
-                      >
-                        {fmt}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <h1 className="text-[16px] font-semibold tracking-tight text-foreground">
-                    Start with a document
-                  </h1>
-                  <p className="text-[12px] leading-5 text-muted-foreground">
-                    Drop a file anywhere in this pane or import a web page.
-                    Every answer links straight to its source page and chunk.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={onUploadClick}
-                    disabled={uploadDisabled}
-                    className="inline-flex h-8 w-fit items-center gap-2 bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isPreparing ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
-                      <FileText className="size-3.5" />
-                    )}
-                    Choose document
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onImportUrlClick}
-                    disabled={uploadDisabled}
-                    className="inline-flex h-8 w-fit items-center gap-2 border border-border bg-background px-3.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Link2 className="size-3.5" />
-                    Import URL
-                  </button>
-                </div>
-                {!uploadAllowed && !isAuthenticated ? (
-                  <p className="text-[12px] leading-5 text-muted-foreground">
-                    Guest upload already used.{" "}
-                    <button
-                      type="button"
-                      onClick={onSignInClick}
-                      className="font-medium text-primary underline underline-offset-4"
-                    >
-                      Log in
-                    </button>{" "}
-                    to add another file.
-                  </p>
-                ) : null}
+            <div className="flex w-full max-w-[420px] flex-col items-center text-center">
+              <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-border bg-card text-foreground shadow-composer">
+                <FileText className="size-5" strokeWidth={1.75} />
               </div>
 
-              <div className="grid grid-cols-2 border-t border-border bg-background/60 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                <div className="border-r border-border px-4 py-2.5">
-                  1. Load source
-                </div>
-                <div className="px-4 py-2.5">2. Verify by page</div>
+              <h1 className="text-[20px] font-semibold tracking-tight text-foreground">
+                Start with a document
+              </h1>
+              <p className="mt-2 max-w-[380px] text-balance text-[13.5px] leading-relaxed text-muted-foreground">
+                Drop a file anywhere here or import a web page. Every answer
+                links straight back to its source page and excerpt.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onUploadClick}
+                  disabled={uploadDisabled}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isPreparing ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <FileText className="size-3.5" />
+                  )}
+                  Choose document
+                </button>
+                <button
+                  type="button"
+                  onClick={onImportUrlClick}
+                  disabled={uploadDisabled}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-card px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Link2 className="size-3.5 text-muted-foreground" />
+                  Import URL
+                </button>
               </div>
+
+              <p className="mt-5 text-[12px] text-muted-foreground/80">
+                Supports PDF, DOCX, TXT, Markdown, and web pages
+              </p>
+
+              {!uploadAllowed && !isAuthenticated ? (
+                <p className="mt-3 text-[12.5px] leading-5 text-muted-foreground">
+                  Guest upload already used.{" "}
+                  <button
+                    type="button"
+                    onClick={onSignInClick}
+                    className="font-medium text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-foreground"
+                  >
+                    Log in
+                  </button>{" "}
+                  to add another file.
+                </p>
+              ) : null}
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 px-6 py-6">
+          <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-6 pb-8 pt-6">
             {messages.map((message) => (
               <ChatMessage
                 key={message.id}
