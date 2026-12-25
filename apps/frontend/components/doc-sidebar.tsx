@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  BookOpen,
   Check,
   FileText,
   Link2,
@@ -15,6 +14,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+
+import { BookifyLogo } from "@/components/bookify-logo";
 
 import { ScrollArea } from "@/components/scroll-area";
 import {
@@ -85,9 +86,7 @@ export function DocSidebar({
     <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-            <BookOpen className="size-3.5" strokeWidth={2} />
-          </div>
+          <BookifyLogo className="size-6" />
           <span className="truncate text-[13.5px] font-semibold tracking-tight text-sidebar-accent-foreground">
             Bookify
           </span>

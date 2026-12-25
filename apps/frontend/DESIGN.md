@@ -16,7 +16,7 @@ Bookify is a calm, human-interface three-pane document analysis workspace inspir
 
 ## Layout & Components
 
-- **Left Sidebar (`260px`):** Brand mark (`BookOpen`), compact `Upload` & `Import URL` actions, borderless rounded inbox-style library rows with subtle active pill (`bg-sidebar-accent`), 6px semantic status dots, hover two-step delete, and pinned account/quota footer.
+- **Left Sidebar (`260px`):** Stacked Folio brand mark (`BookifyLogo` / 6A matching `icon.svg`, `favicon.ico`, and `apple-icon.png`), compact `Upload` & `Import URL` actions, borderless rounded inbox-style library rows with subtle active pill (`bg-sidebar-accent`), 6px semantic status dots, hover two-step delete, and pinned account/quota footer.
 - **Center Chat Stream:** Minimal `48px` header with quiet status pill; open centered empty state with no boxy footer strip; right-aligned soft rounded user bubbles (`bg-user-bubble`); open, borderless left-aligned assistant prose with no speaker labels or left accent bars; hover Copy/Retry actions neatly tucked below each message; compact rounded citation pills with floating quote preview popovers (`rounded-xl`, `shadow-popover`).
 - **Floating Composer:** Top gradient fade cradling a `rounded-2xl` floating card (`shadow-composer`), starter prompt pills above, borderless action row with paperclip/filename pill on the left and circular `rounded-full` send/stop button on the right.
 - **Right Document Panel (`45%`–`560px`):** Matching `48px` header with segmented pill switcher (`PDF` / `Insights`), floating PDF paper card (`rounded-md`, `shadow-paper`) over the recessed well, sleek rounded search bar and bottom toolbar, and calm editorial Insights view with rounded quiz cards.
