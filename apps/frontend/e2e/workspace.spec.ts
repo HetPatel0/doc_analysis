@@ -487,7 +487,7 @@ test.describe("Bookify workspace", () => {
     await expect(sidebarDialog).toContainText("brief.docx");
     await page.keyboard.press("Escape");
     await expect(sidebarDialog).toHaveCount(0);
-    await expect(page.getByText("brief.docx")).toBeVisible();
+    await expect(page.locator("aside").getByText("brief.docx")).toBeVisible();
 
     await deleteSidebarBtn.click({ force: true });
     await page
@@ -512,6 +512,13 @@ test.describe("Bookify workspace", () => {
     page,
   }) => {
     const state = createInitialState();
+    const firstDoc = createTextDocument(
+      "doc-1",
+      "research-notes.txt",
+      "txt",
+      "text/plain",
+      "ready"
+    );
     const secondDoc = createTextDocument(
       "doc-2",
       "second-note.txt",
@@ -519,7 +526,14 @@ test.describe("Bookify workspace", () => {
       "text/plain",
       "ready"
     );
-    state.documents.push(secondDoc);
+    state.user = {
+      id: "user-e2e-del",
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+    };
+    state.documents = [firstDoc, secondDoc];
+    state.activeDocumentId = "doc-1";
+    state.messages["doc-1"] = [];
     state.messages["doc-2"] = [];
     await installApiMocks(page, state);
 
@@ -566,7 +580,9 @@ test.describe("Bookify workspace", () => {
     });
 
     await page.goto("/");
-    await expect(page.getByText("second-note.txt")).toBeVisible({
+    await expect(
+      page.locator("aside").getByText("second-note.txt")
+    ).toBeVisible({
       timeout: 10_000,
     });
 
@@ -581,20 +597,26 @@ test.describe("Bookify workspace", () => {
 
     // Row disappears optimistically while DELETE is in flight, and active doc stays visible.
     await expect(page.getByText("second-note.txt")).toHaveCount(0);
-    await expect(page.getByText("research-notes.txt").first()).toBeVisible();
+    await expect(
+      page.locator("aside").getByText("research-notes.txt")
+    ).toBeVisible();
 
     // Failing DELETE rolls the row back and shows the subtle error alert.
     releaseDelete();
     await expect(page.getByRole("alert")).toContainText(
       "Temporary delete failure."
     );
-    await expect(page.getByText("second-note.txt")).toBeVisible();
+    await expect(
+      page.locator("aside").getByText("second-note.txt")
+    ).toBeVisible();
 
     // Retry succeeds without firing a redundant workspace refresh.
     failDelete = false;
     await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
     await expect(page.getByText("second-note.txt")).toHaveCount(0);
-    await expect(page.getByText("research-notes.txt").first()).toBeVisible();
+    await expect(
+      page.locator("aside").getByText("research-notes.txt")
+    ).toBeVisible();
     await page.waitForTimeout(150);
     expect(workspaceFetchesAfterDelete).toBe(0);
   });
