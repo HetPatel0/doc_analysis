@@ -477,18 +477,149 @@ test.describe("Bookify workspace", () => {
       page.getByText(/The methodology relies on hybrid retrieval/)
     ).toBeVisible();
 
-    // 7. Two-step delete confirmation in sidebar
+    // 7. Minimalist confirmation dialog in sidebar (Escape cancels, Delete removes immediately)
     const deleteSidebarBtn = page.getByRole("button", {
       name: "Delete brief.docx",
     });
     await deleteSidebarBtn.click({ force: true });
-    await page.getByRole("button", { name: "Confirm delete brief.docx" }).click();
+    const sidebarDialog = page.getByRole("alertdialog");
+    await expect(sidebarDialog).toBeVisible();
+    await expect(sidebarDialog).toContainText("brief.docx");
+    await page.keyboard.press("Escape");
+    await expect(sidebarDialog).toHaveCount(0);
+    await expect(page.locator("aside").getByText("brief.docx")).toBeVisible();
+
+    await deleteSidebarBtn.click({ force: true });
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
     await expect(page.getByText("brief.docx")).toHaveCount(0);
 
-    // 8. Two-step delete confirmation on the active document in DocumentPanel header
+    // 8. Minimalist confirmation dialog on the active document in DocumentPanel header
     await page.getByRole("button", { name: "Delete document" }).click();
-    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "research-notes.txt"
+    );
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
     await expect(page.getByText("research-notes.txt")).toHaveCount(0);
+  });
+
+  test("optimistic delete removes immediately, keeps non-active doc open, and rolls back on error", async ({
+    page,
+  }) => {
+    const state = createInitialState();
+    const firstDoc = createTextDocument(
+      "doc-1",
+      "research-notes.txt",
+      "txt",
+      "text/plain",
+      "ready"
+    );
+    const secondDoc = createTextDocument(
+      "doc-2",
+      "second-note.txt",
+      "txt",
+      "text/plain",
+      "ready"
+    );
+    state.user = {
+      id: "user-e2e-del",
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+    };
+    state.documents = [firstDoc, secondDoc];
+    state.activeDocumentId = "doc-1";
+    state.messages["doc-1"] = [];
+    state.messages["doc-2"] = [];
+    await installApiMocks(page, state);
+
+    let failDelete = true;
+    let releaseDelete!: () => void;
+    const deleteGate = new Promise<void>((resolve) => {
+      releaseDelete = resolve;
+    });
+    let workspaceFetchesAfterDelete = 0;
+    let sawDelete = false;
+
+    await page.route("**/api/workspace", async (route) => {
+      if (sawDelete) {
+        workspaceFetchesAfterDelete += 1;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(buildWorkspacePayload(state)),
+      });
+    });
+
+    await page.route("**/api/documents/doc-2", async (route) => {
+      if (route.request().method() !== "DELETE") {
+        await route.fallback();
+        return;
+      }
+      sawDelete = true;
+      await deleteGate;
+      if (failDelete) {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary delete failure." }),
+        });
+        return;
+      }
+      state.documents = state.documents.filter((d) => d.documentId !== "doc-2");
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ documentId: "doc-2", status: "deleted" }),
+      });
+    });
+
+    await page.goto("/");
+    await expect(
+      page.locator("aside").getByText("second-note.txt")
+    ).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Delete the NON-active doc while the DELETE request is still pending.
+    await page
+      .getByRole("button", { name: "Delete second-note.txt" })
+      .click({ force: true });
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+
+    // Row disappears optimistically while DELETE is in flight, and active doc stays visible.
+    await expect(page.getByText("second-note.txt")).toHaveCount(0);
+    await expect(
+      page.locator("aside").getByText("research-notes.txt")
+    ).toBeVisible();
+
+    // Failing DELETE rolls the row back and shows the subtle error alert.
+    releaseDelete();
+    const deleteAlert = page
+      .getByRole("alert")
+      .filter({ hasText: "Temporary delete failure." });
+    await expect(deleteAlert).toBeVisible();
+    await expect(
+      page.locator("aside").getByText("second-note.txt")
+    ).toBeVisible();
+
+    // Retry succeeds without firing a redundant workspace refresh.
+    failDelete = false;
+    await deleteAlert.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("second-note.txt")).toHaveCount(0);
+    await expect(
+      page.locator("aside").getByText("research-notes.txt")
+    ).toBeVisible();
+    await page.waitForTimeout(150);
+    expect(workspaceFetchesAfterDelete).toBe(0);
   });
 
   test("select-to-ask toolbar: appears on text selection, supports Ask chip, Explain, Copy + Cite, Escape, and mobile docking", async ({

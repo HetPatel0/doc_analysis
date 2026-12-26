@@ -501,6 +501,40 @@ def queue_retry(
     )
 
 
+def delete_document_storage(document_id: str) -> None:
+    """Best-effort cleanup of uploaded objects and legacy local artifacts.
+
+    Safe to run in a FastAPI BackgroundTask after DB rows are already deleted
+    and the tombstone is recorded. Retries once on transient storage errors so
+    an intermittent S3 blip does not silently orphan objects.
+    """
+    storage = get_object_storage()
+    if storage.is_local:
+        shutil.rmtree(settings.vectorstores_dir / document_id, ignore_errors=True)
+        legacy_status = settings.vectorstores_dir / f"{document_id}.json"
+        if legacy_status.exists():
+            legacy_status.unlink()
+
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            storage.delete_document(document_id)
+            return
+        except Exception as exc:
+            last_error = exc
+            if attempt == 0:
+                time.sleep(0.25)
+
+    if last_error is not None:
+        capture_exception(last_error)
+        logger.warning(
+            "failed to delete stored object(s) for document %s after retry: %s",
+            document_id,
+            last_error,
+            extra={"event": "storage_delete_failed", "document_id": document_id},
+        )
+
+
 def delete_document_files(
     document_id: str, *, store: Store | None = None
 ) -> None:
@@ -517,10 +551,20 @@ def delete_document_files(
     storage.delete_document(document_id)
 
 
-def delete_document(document_id: str, *, store: Store | None = None) -> None:
+def delete_document(
+    document_id: str,
+    *,
+    store: Store | None = None,
+    cleanup_storage: bool = True,
+) -> None:
     active_store = store or get_store()
-    read_document_status(document_id, store=active_store)
-    delete_document_files(document_id, store=active_store)
+    existed = active_store.delete_document(document_id)
+    if not existed:
+        raise NotFoundError("Document not found.")
+    _remember_deleted(document_id)
+    _forget_file_metadata(active_store, document_id)
+    if cleanup_storage:
+        delete_document_storage(document_id)
 
 
 def _remember_deleted(document_id: str) -> None:

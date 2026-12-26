@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import {
-  Check,
   FileText,
   Link2,
   LoaderCircle,
@@ -12,7 +10,6 @@ import {
   Plus,
   Sun,
   Trash2,
-  X,
 } from "lucide-react";
 
 import { BookifyLogo } from "@/components/bookify-logo";
@@ -28,7 +25,6 @@ import { cn } from "@/lib/utils";
 type DocSidebarProps = {
   documents: DocumentSummary[];
   activeDocumentId: string | null;
-  deletingDocumentId?: string | null;
   uploadDisabled?: boolean;
   isUploading?: boolean;
   remainingChats: number | null;
@@ -63,7 +59,6 @@ const statusTone: Record<DocumentSummary["status"], string> = {
 export function DocSidebar({
   documents,
   activeDocumentId,
-  deletingDocumentId,
   uploadDisabled = false,
   isUploading = false,
   remainingChats,
@@ -80,8 +75,6 @@ export function DocSidebar({
   onSignUp,
   onSignOut,
 }: DocSidebarProps) {
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-
   return (
     <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground xl:flex">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3.5">
@@ -159,8 +152,6 @@ export function DocSidebar({
           <ul className="flex flex-col gap-0.5 pb-4">
             {documents.map((doc) => {
               const isActive = doc.documentId === activeDocumentId;
-              const isDeleting = doc.documentId === deletingDocumentId;
-              const isConfirming = confirmingId === doc.documentId;
 
               return (
                 <li key={doc.documentId}>
@@ -210,49 +201,14 @@ export function DocSidebar({
                       </div>
                     </button>
 
-                    {isConfirming ? (
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmingId(null);
-                            onDelete(doc.documentId);
-                          }}
-                          disabled={isDeleting}
-                          aria-label={`Confirm delete ${doc.fileName}`}
-                          className="flex size-6 items-center justify-center rounded-md bg-destructive text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                        >
-                          {isDeleting ? (
-                            <LoaderCircle className="size-3 animate-spin" />
-                          ) : (
-                            <Check className="size-3" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingId(null)}
-                          disabled={isDeleting}
-                          aria-label={`Cancel delete ${doc.fileName}`}
-                          className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingId(doc.documentId)}
-                        disabled={isDeleting}
-                        aria-label={`Delete ${doc.fileName}`}
-                        className="absolute right-1.5 top-1/2 flex size-6 shrink-0 -translate-y-1/2 items-center justify-center rounded-md bg-sidebar/90 text-muted-foreground opacity-60 backdrop-blur-[2px] transition-[opacity,color,background-color] hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 sm:opacity-0 disabled:opacity-50"
-                      >
-                        {isDeleting ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="size-3.5" />
-                        )}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => onDelete(doc.documentId)}
+                      aria-label={`Delete ${doc.fileName}`}
+                      className="absolute right-1.5 top-1/2 flex size-6 shrink-0 -translate-y-1/2 items-center justify-center rounded-md bg-sidebar/90 text-muted-foreground opacity-60 backdrop-blur-[2px] transition-[opacity,color,background-color] hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 sm:opacity-0"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
                 </li>
               );

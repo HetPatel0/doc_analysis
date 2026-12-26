@@ -22,10 +22,13 @@ export const GET = withWorkspaceRoute<DocumentParams>(
 export const DELETE = withWorkspaceRoute<DocumentParams>(
   {},
   async ({ actor, params }) => {
-    await deleteDocumentForActor(actor, params.documentId);
+    const result = await deleteDocumentForActor(actor, params.documentId);
     return NextResponse.json({
       documentId: params.documentId,
       status: "deleted",
+      ...(result.activeUpdated
+        ? { activeDocumentId: result.nextActiveDocumentId }
+        : {}),
     });
   }
 );

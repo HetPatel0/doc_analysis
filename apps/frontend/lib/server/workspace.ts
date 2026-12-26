@@ -282,8 +282,11 @@ export async function deleteDocumentForActor(
   actor: ActorContext,
   documentId: string,
   client: BackendClient = backendClient
-): Promise<void> {
-  await assertDocumentOwnership(actor, documentId);
+): Promise<{ activeUpdated: boolean; nextActiveDocumentId: string | null }> {
+  if (!isOwnershipCached(actor, documentId)) {
+    await assertDocumentOwnership(actor, documentId);
+  }
+
   try {
     await client.deleteDocument(documentId);
   } catch (error) {
@@ -294,23 +297,53 @@ export async function deleteDocumentForActor(
     }
   }
 
-  await db.transaction(async (tx) => {
-    await tx.delete(messages).where(eq(messages.documentId, documentId));
-    await tx.delete(documents).where(eq(documents.documentId, documentId));
-
-    if (actor.usage?.activeDocumentId === documentId) {
-      await tx
-        .update(usageSubjects)
-        .set({ activeDocumentId: null, updatedAt: new Date() })
-        .where(
-          and(
-            eq(usageSubjects.ownerType, actor.type),
-            eq(usageSubjects.ownerId, actor.ownerId)
-          )
-        );
-    }
-  });
+  // Single atomic round-trip: purge the owner-scoped document row, its chat
+  // messages, and advance active_document_id to the next most recent doc if
+  // this document was active (avoids multi-statement BEGIN/COMMIT latency).
+  const result = await db.execute<{
+    active_updated: boolean;
+    next_document_id: string | null;
+  }>(sql`
+    with deleted_doc as (
+      delete from document
+      where document_id = ${documentId}
+        and owner_type = ${actor.type}::owner_type
+        and owner_id = ${actor.ownerId}
+      returning document_id
+    ),
+    deleted_messages as (
+      delete from message
+      where document_id in (select document_id from deleted_doc)
+    ),
+    next_doc as (
+      select document_id
+      from document
+      where owner_type = ${actor.type}::owner_type
+        and owner_id = ${actor.ownerId}
+        and document_id <> ${documentId}
+      order by created_at desc
+      limit 1
+    ),
+    updated_usage as (
+      update usage_subject
+      set active_document_id = (select document_id from next_doc),
+          updated_at = now()
+      where owner_type = ${actor.type}::owner_type
+        and owner_id = ${actor.ownerId}
+        and active_document_id = ${documentId}
+      returning active_document_id
+    )
+    select
+      exists(select 1 from updated_usage) as active_updated,
+      (select document_id from next_doc) as next_document_id
+  `);
   forgetDocumentCaches(documentId);
+
+  const row = result.rows?.[0];
+  return {
+    activeUpdated: Boolean(row?.active_updated),
+    nextActiveDocumentId: row?.next_document_id ?? null,
+  };
 }
 
 export async function listMessagesForActor(

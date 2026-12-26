@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
+  AlertCircle,
   Link2,
   LoaderCircle,
   LogIn,
   Moon,
   Plus,
   Sun,
+  X,
 } from "lucide-react";
 
 import { BookifyLogo } from "@/components/bookify-logo";
@@ -25,6 +27,7 @@ import {
 
 import { AuthForm, type AuthMode } from "@/components/auth-form";
 import { ChatPanel } from "@/components/chat-panel";
+import { DeleteDocumentDialog } from "@/components/delete-document-dialog";
 import { DocSidebar } from "@/components/doc-sidebar";
 import { DocumentPanel } from "@/components/document-panel";
 import {
@@ -51,9 +54,15 @@ export default function PdfChatShell() {
   const [authMode, setAuthMode] = useState<AuthMode>("sign-in");
   const [showAuthForm, setShowAuthForm] = useState(false);
   const [showUrlImport, setShowUrlImport] = useState(false);
-  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(
-    null
-  );
+  const [pendingDelete, setPendingDelete] = useState<{
+    documentId: string;
+    fileName: string;
+  } | null>(null);
+  const [deleteError, setDeleteError] = useState<{
+    documentId: string;
+    fileName: string;
+    message: string;
+  } | null>(null);
   const [viewer, setViewer] = useState<{
     documentId: string | null;
     page: number;
@@ -114,6 +123,7 @@ export default function PdfChatShell() {
     document,
     setDocument: workspace.setDocument,
     refreshWorkspace: workspace.refresh,
+    isDocumentDeleted: workspace.isDocumentDeleted,
     onStatusMessage: chat.appendAssistant,
     onGuestLimitReached: () => setShowAuthForm(true),
     onReady: scrollMessagesToBottom,
@@ -273,24 +283,46 @@ export default function PdfChatShell() {
     await loadWorkspace();
   }
 
-  async function handleDelete(documentId: string) {
-    if (workspace.isDeleting) {
+  function requestDelete(documentId: string) {
+    const target =
+      documents.find((item) => item.documentId === documentId) ??
+      (document?.documentId === documentId ? document : null);
+    if (!target) {
       return;
     }
+    setPendingDelete({
+      documentId: target.documentId,
+      fileName: target.fileName,
+    });
+  }
 
-    setDeletingDocumentId(documentId);
+  async function executeDelete(documentId: string, fileName: string) {
+    setPendingDelete(null);
+    setDeleteError((current) =>
+      current?.documentId === documentId ? null : current
+    );
+    setQuotedPassage((current) =>
+      current?.documentId === documentId ? null : current
+    );
 
     try {
       await workspace.deleteDocument(documentId);
-      await loadWorkspace();
     } catch (error) {
-      chat.appendAssistant(
-        toErrorMessage(error, "Could not delete the document.")
-      );
-    } finally {
-      setDeletingDocumentId(null);
+      setDeleteError({
+        documentId,
+        fileName,
+        message: toErrorMessage(error, "Could not delete the document."),
+      });
     }
   }
+
+  useEffect(() => {
+    if (!deleteError) {
+      return;
+    }
+    const timer = window.setTimeout(() => setDeleteError(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [deleteError]);
 
   function prefetchDocument(documentId: string) {
     if (documentId === document?.documentId) {
@@ -353,7 +385,6 @@ export default function PdfChatShell() {
       <DocSidebar
         documents={documents}
         activeDocumentId={activeDocumentId}
-        deletingDocumentId={deletingDocumentId}
         uploadDisabled={uploadDisabled}
         isUploading={isPreparing}
         remainingChats={remainingChats ?? GUEST_CHAT_LIMIT}
@@ -362,7 +393,7 @@ export default function PdfChatShell() {
         theme={theme}
         onSelect={(documentId) => void handleSelectDocument(documentId)}
         onPrefetch={prefetchDocument}
-        onDelete={(documentId) => void handleDelete(documentId)}
+        onDelete={requestDelete}
         onUpload={() => fileInputRef.current?.click()}
         onImport={() => setShowUrlImport(true)}
         onToggleTheme={toggleTheme}
@@ -559,16 +590,11 @@ export default function PdfChatShell() {
                 highlightNonce={viewerHighlightNonce}
                 activeTab={panelTab}
                 onTabChange={setPanelTab}
-                isDeleting={Boolean(
-                  document && deletingDocumentId === document.documentId
-                )}
                 isRetrying={Boolean(
                   document && retryingDocumentId === document.documentId
                 )}
                 onDelete={
-                  document
-                    ? () => void handleDelete(document.documentId)
-                    : undefined
+                  document ? () => requestDelete(document.documentId) : undefined
                 }
                 onRetry={document ? () => void handleRetryDocument() : undefined}
                 aiDisabledReason={selectionAiDisabledReason}
@@ -594,6 +620,42 @@ export default function PdfChatShell() {
           onClose={() => setShowUrlImport(false)}
           onImport={handleImportUrl}
         />
+      ) : null}
+
+      <DeleteDocumentDialog
+        document={pendingDelete}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={(documentId) => {
+          const fileName = pendingDelete?.fileName ?? "document";
+          void executeDelete(documentId, fileName);
+        }}
+      />
+
+      {deleteError ? (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-destructive/25 bg-popover px-3.5 py-2.5 text-[12.5px] text-foreground shadow-popover"
+        >
+          <AlertCircle className="size-4 shrink-0 text-destructive" />
+          <span className="truncate">{deleteError.message}</span>
+          <button
+            type="button"
+            onClick={() =>
+              void executeDelete(deleteError.documentId, deleteError.fileName)
+            }
+            className="shrink-0 font-medium text-destructive underline decoration-destructive/40 underline-offset-4 hover:decoration-destructive"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            aria-label="Dismiss error"
+            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
       ) : null}
     </main>
   );

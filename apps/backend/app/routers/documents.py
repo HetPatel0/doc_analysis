@@ -115,8 +115,11 @@ def get_document_status(document_id: str) -> DocumentStatusResponse:
 @router.delete(
     "/documents/{document_id}", dependencies=[Depends(require_backend_auth)]
 )
-def delete_document(document_id: str) -> dict[str, str]:
-    documents.delete_document(document_id)
+def delete_document(
+    document_id: str, background_tasks: BackgroundTasks
+) -> dict[str, str]:
+    documents.delete_document(document_id, cleanup_storage=False)
+    background_tasks.add_task(documents.delete_document_storage, document_id)
     return {"document_id": document_id, "status": "deleted"}
 
 
