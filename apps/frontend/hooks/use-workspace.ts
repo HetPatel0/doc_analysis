@@ -86,6 +86,10 @@ function mergeDocumentDetails(
         ? next.actionItems
         : previous.actionItems,
     quiz: (next.quiz?.length ?? 0) > 0 ? next.quiz : previous.quiz,
+    insightsCoverage:
+      next.insightsCoverage !== undefined && next.insightsCoverage !== null
+        ? next.insightsCoverage
+        : previous.insightsCoverage,
     error: next.error ?? previous.error,
     insightsStatus: next.insightsStatus ?? previous.insightsStatus,
     stalled: next.stalled ?? previous.stalled,

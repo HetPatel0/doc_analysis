@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | `planned` |
+| **Status** | `done` |
 | **Track** | RAG & AI Quality |
 | **Wave** | Wave 1 (Core Moat) |
 | **Effort** | M (1 week) |
@@ -58,11 +58,11 @@ Bookify's Insights tab currently truncates every document to its opening ~12,000
 - `apps/frontend/lib/workspace-types.ts`
 
 ## Acceptance Criteria
-- [ ] A 40+ page fixture tests facts from the beginning, middle, and final chapter — all three appear in `summary` / `key_points` / `quiz`.
-- [ ] Clicking a citation chip inside Insights switches to the document tab and jumps to the referenced page/chunk.
-- [ ] **Regenerate** retries insights without re-uploading or re-embedding chunks.
-- [ ] Legacy plain-string insights still render cleanly.
-- [ ] Backend unit tests verify windowing, reduce merging, and graceful failure fallback.
+- [x] A 40+ page fixture tests facts from the beginning, middle, and final chapter — all three appear in `summary` / `key_points` / `quiz`.
+- [x] Clicking a citation chip inside Insights switches to the document tab and jumps to the referenced page/chunk.
+- [x] **Regenerate** retries insights without re-uploading or re-embedding chunks.
+- [x] Legacy plain-string insights still render cleanly.
+- [x] Backend unit tests verify windowing, reduce merging, and graceful failure fallback.
 
 ## Cost & Risk Notes
 - Map-reduce runs ~4–12 extra short Mistral calls on large PDFs only (small PDFs stay at 1 call). Cap max windows to bound worst-case token spend.

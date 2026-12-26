@@ -116,9 +116,11 @@ export default function PdfChatShell() {
     uploadingFileName,
     uploadProgress,
     retryingDocumentId,
+    regeneratingInsightsDocumentId,
     uploadFile: handleUpload,
     importUrl: handleImportUrl,
     retryDocument: handleRetryDocument,
+    regenerateInsights: handleRegenerateInsights,
   } = useDocumentLifecycle({
     document,
     setDocument: workspace.setDocument,
@@ -597,6 +599,14 @@ export default function PdfChatShell() {
                   document ? () => requestDelete(document.documentId) : undefined
                 }
                 onRetry={document ? () => void handleRetryDocument() : undefined}
+                isRegeneratingInsights={Boolean(
+                  document &&
+                    regeneratingInsightsDocumentId === document.documentId
+                )}
+                onRegenerateInsights={
+                  document ? () => void handleRegenerateInsights() : undefined
+                }
+                onCitationClick={handleCitationClick}
                 aiDisabledReason={selectionAiDisabledReason}
                 onExplainSelection={handleExplainSelection}
                 onAskSelection={handleAskSelection}

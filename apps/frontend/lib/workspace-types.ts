@@ -17,10 +17,31 @@ export type Citation = {
   source_document_id?: string | null;
 };
 
+export type InsightItem = {
+  text: string;
+  page?: number | null;
+  chunk?: number | null;
+};
+
+export type InsightEntry = string | InsightItem;
+
 export type QuizQuestion = {
   question: string;
   answer: string;
+  page?: number | null;
+  chunk?: number | null;
 };
+
+export function normalizeInsightItem(entry: InsightEntry): InsightItem {
+  if (typeof entry === "string") {
+    return { text: entry, page: null, chunk: null };
+  }
+  return {
+    text: entry.text,
+    page: entry.page ?? null,
+    chunk: entry.chunk ?? null,
+  };
+}
 
 export type SourceKind = "pdf" | "docx" | "txt" | "md" | "url";
 
@@ -86,9 +107,11 @@ export type DocumentSummary = {
   sourceKind?: SourceKind;
   mimeType?: string;
   summary?: string | null;
-  keyPoints?: string[];
-  actionItems?: string[];
+  keyPoints?: InsightEntry[];
+  actionItems?: InsightEntry[];
   quiz?: QuizQuestion[];
+  /** Fraction of document characters covered by insights (0..1). */
+  insightsCoverage?: number | null;
   /** Indexing failure message from the backend, if any. */
   error?: string | null;
   /** pending while insights generate; ready/unavailable once they finish. */

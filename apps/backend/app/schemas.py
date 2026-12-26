@@ -25,9 +25,17 @@ class ChatResponse(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
 
 
+class InsightItem(BaseModel):
+    text: str
+    page: int | None = None
+    chunk: int | None = None
+
+
 class QuizQuestion(BaseModel):
     question: str
     answer: str
+    page: int | None = None
+    chunk: int | None = None
 
 
 class UrlImportRequest(BaseModel):
@@ -44,9 +52,10 @@ class DocumentStatusResponse(BaseModel):
     chunks_indexed: int | None = None
     error: str | None = None
     summary: str | None = None
-    key_points: list[str] = Field(default_factory=list)
-    action_items: list[str] = Field(default_factory=list)
+    key_points: list[InsightItem | str] = Field(default_factory=list)
+    action_items: list[InsightItem | str] = Field(default_factory=list)
     quiz: list[QuizQuestion] = Field(default_factory=list)
+    insights_coverage: float | None = None
     ocr_used: bool = False
     ocr_provider: str | None = None
     # pending -> insights are still being generated; ready/unavailable -> done.

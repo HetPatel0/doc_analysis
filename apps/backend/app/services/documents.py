@@ -146,9 +146,10 @@ def write_document_status(
     chunks_indexed: int | None = None,
     error: str | None = None,
     summary: str | None = None,
-    key_points: list[str] | None = None,
-    action_items: list[str] | None = None,
-    quiz: list[dict[str, str]] | None = None,
+    key_points: list[Any] | None = None,
+    action_items: list[Any] | None = None,
+    quiz: list[dict[str, Any]] | None = None,
+    insights_coverage: float | None = None,
     ocr_used: bool = False,
     ocr_provider: str | None = None,
     insights_status: str = "pending",
@@ -169,6 +170,7 @@ def write_document_status(
         key_points=key_points,
         action_items=action_items,
         quiz=quiz,
+        insights_coverage=insights_coverage,
         ocr_used=ocr_used,
         ocr_provider=ocr_provider,
         insights_status=insights_status,
@@ -499,6 +501,76 @@ def queue_retry(
         source_kind=status.source_kind,
         mime_type=status.mime_type,
     )
+
+
+def queue_insights_regeneration(
+    document_id: str, *, store: Store | None = None
+) -> DocumentStatusResponse:
+    """Mark a ready document's insights as pending before regenerating."""
+    active_store = store or get_store()
+    ensure_document_exists(document_id, store=active_store)
+    status = read_document_status(document_id, store=active_store)
+    write_document_status(
+        document_id,
+        file_name=status.file_name,
+        status="ready",
+        source_kind=status.source_kind,
+        mime_type=status.mime_type,
+        chunks_indexed=status.chunks_indexed,
+        ocr_used=status.ocr_used,
+        ocr_provider=status.ocr_provider,
+        insights_status="pending",
+        index_attempts=status.index_attempts,
+        store=active_store,
+    )
+    return read_document_status(document_id, store=active_store)
+
+
+def regenerate_insights(
+    document_id: str, *, store: Store | None = None
+) -> dict[str, Any]:
+    """Re-run insights from stored chunks without re-uploading or re-embedding."""
+    active_store = store or get_store()
+    if _document_was_deleted(document_id, store=active_store):
+        return dict(insights.EMPTY_INSIGHTS)
+
+    status = read_document_status(document_id, store=active_store)
+    chunks = active_store.list_chunk_documents(document_id)
+    if not chunks:
+        document_insights = dict(insights.EMPTY_INSIGHTS)
+    else:
+        try:
+            document_insights = insights.generate_insights(chunks)
+        except Exception as exc:
+            capture_exception(exc)
+            document_insights = dict(insights.EMPTY_INSIGHTS)
+
+    has_insights = any(
+        document_insights.get(key)
+        for key in ("summary", "key_points", "action_items", "quiz")
+    )
+    if _document_was_deleted(document_id, store=active_store):
+        active_store.delete_document(document_id)
+        return document_insights
+
+    try:
+        write_document_status(
+            document_id,
+            file_name=status.file_name,
+            status="ready",
+            source_kind=status.source_kind,
+            mime_type=status.mime_type,
+            chunks_indexed=status.chunks_indexed,
+            ocr_used=status.ocr_used,
+            ocr_provider=status.ocr_provider,
+            insights_status="ready" if has_insights else "unavailable",
+            index_attempts=status.index_attempts,
+            store=active_store,
+            **document_insights,
+        )
+    except Exception as exc:
+        capture_exception(exc)
+    return document_insights
 
 
 def delete_document_storage(document_id: str) -> None:
