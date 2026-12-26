@@ -603,16 +603,17 @@ test.describe("Bookify workspace", () => {
 
     // Failing DELETE rolls the row back and shows the subtle error alert.
     releaseDelete();
-    await expect(page.getByRole("alert")).toContainText(
-      "Temporary delete failure."
-    );
+    const deleteAlert = page
+      .getByRole("alert")
+      .filter({ hasText: "Temporary delete failure." });
+    await expect(deleteAlert).toBeVisible();
     await expect(
       page.locator("aside").getByText("second-note.txt")
     ).toBeVisible();
 
     // Retry succeeds without firing a redundant workspace refresh.
     failDelete = false;
-    await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
+    await deleteAlert.getByRole("button", { name: "Retry" }).click();
     await expect(page.getByText("second-note.txt")).toHaveCount(0);
     await expect(
       page.locator("aside").getByText("research-notes.txt")
