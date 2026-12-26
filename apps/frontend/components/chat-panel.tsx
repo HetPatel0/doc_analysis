@@ -97,7 +97,9 @@ export function ChatPanel({
   composerTextareaRef,
 }: ChatPanelProps) {
   const documentReady = document?.status === "ready";
-  const locationLabel = document
+  const showLocation =
+    document && document.status !== "failed" && !document.stalled;
+  const locationLabel = showLocation
     ? isPdfDocument(document)
       ? ` · p. ${viewerPage}`
       : viewerChunk
@@ -132,7 +134,7 @@ export function ChatPanel({
               "size-2 shrink-0 rounded-full",
               document?.status === "ready"
                 ? "bg-emerald-500"
-                : document?.status === "failed"
+                : document?.status === "failed" || document?.stalled
                   ? "bg-destructive"
                   : document
                     ? "animate-pulse bg-amber-500"
@@ -247,6 +249,8 @@ export function ChatPanel({
         documentFileName={document?.fileName ?? null}
         hasDocument={Boolean(document)}
         documentReady={documentReady}
+        documentStatus={document?.status ?? null}
+        documentStalled={Boolean(document?.stalled)}
         isSending={isSending}
         isPreparing={isPreparing}
         canSend={canSend}

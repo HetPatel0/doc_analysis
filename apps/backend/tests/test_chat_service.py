@@ -246,3 +246,125 @@ def test_chat_stream_reports_llm_errors(client, monkeypatch):
 
     assert "event: error" in response.text
     assert "quota exceeded" in response.text
+
+
+def test_retrieve_falls_back_to_fts_on_transient_502(fake_store, monkeypatch):
+    import httpx
+
+    seed(
+        [
+            Document(
+                page_content="The refund window is 14 days from purchase.",
+                metadata={"page_number": 3, "chunk_index": 2},
+            ),
+            Document(
+                page_content="Support hours are Monday to Friday.",
+                metadata={"page_number": 4, "chunk_index": 3},
+            ),
+        ]
+    )
+
+    class DownEmbeddings:
+        def embed_query(self, text):
+            req = httpx.Request("POST", "https://api.mistral.ai/v1/embeddings")
+            raise httpx.HTTPStatusError(
+                "502 Bad Gateway", request=req, response=httpx.Response(502)
+            )
+
+    monkeypatch.setattr(
+        chat_service.deps, "get_embedding_model", lambda: DownEmbeddings()
+    )
+    monkeypatch.setattr(chat_service.settings, "chat_embedding_max_retries", 0)
+    monkeypatch.setattr(chat_service.settings, "chat_fts_fallback_enabled", True)
+    monkeypatch.setattr(chat_service.settings, "retrieval_top_k", 1)
+
+    docs, citations = chat_service.retrieve(
+        ChatRequest(document_id="doc", message="What is the refund window?")
+    )
+
+    assert len(docs) == 1
+    assert "refund window" in docs[0].page_content.lower()
+    assert citations[0]["page"] == 3
+
+
+def test_retrieve_raises_clear_error_on_502_when_fts_has_no_matches(
+    fake_store, monkeypatch
+):
+    import httpx
+    from app.services.errors import UpstreamServiceError
+
+    seed(
+        [
+            Document(
+                page_content="Unrelated filler text.",
+                metadata={"page_number": 1, "chunk_index": 0},
+            )
+        ]
+    )
+
+    class DownEmbeddings:
+        def embed_query(self, text):
+            req = httpx.Request("POST", "https://api.mistral.ai/v1/embeddings")
+            raise httpx.HTTPStatusError(
+                "502 Bad Gateway", request=req, response=httpx.Response(502)
+            )
+
+    monkeypatch.setattr(
+        chat_service.deps, "get_embedding_model", lambda: DownEmbeddings()
+    )
+    monkeypatch.setattr(chat_service.settings, "chat_embedding_max_retries", 0)
+    monkeypatch.setattr(chat_service.settings, "chat_fts_fallback_enabled", True)
+
+    with pytest.raises(UpstreamServiceError, match="502"):
+        chat_service.retrieve(
+            ChatRequest(document_id="doc", message="zzzzqqqqnonexistent")
+        )
+
+
+def test_retrieve_does_not_fall_back_to_fts_on_402(fake_store, monkeypatch):
+    import httpx
+    from app.services.errors import UpstreamServiceError
+
+    seed(
+        [
+            Document(
+                page_content="The refund window is 14 days.",
+                metadata={"page_number": 3, "chunk_index": 2},
+            )
+        ]
+    )
+
+    class BillingErrorEmbeddings:
+        def embed_query(self, text):
+            req = httpx.Request("POST", "https://api.mistral.ai/v1/embeddings")
+            raise httpx.HTTPStatusError(
+                "402 Payment Required", request=req, response=httpx.Response(402)
+            )
+
+    monkeypatch.setattr(
+        chat_service.deps, "get_embedding_model", lambda: BillingErrorEmbeddings()
+    )
+    monkeypatch.setattr(chat_service.settings, "chat_fts_fallback_enabled", True)
+
+    with pytest.raises(UpstreamServiceError, match="no credits or budget"):
+        chat_service.retrieve(
+            ChatRequest(document_id="doc", message="refund window")
+        )
+
+
+def test_ensure_document_exists_skips_count_chunks_when_indexed_count_cached(
+    monkeypatch,
+):
+    from app.services import documents
+
+    store = rag_store.get_store()
+    store.write_status(
+        "ready-doc", file_name="a.pdf", status="ready", chunks_indexed=12
+    )
+    monkeypatch.setattr(
+        store,
+        "count_chunks",
+        lambda doc_id: pytest.fail("count_chunks should not run when chunks_indexed > 0"),
+    )
+
+    documents.ensure_document_exists("ready-doc", store=store)

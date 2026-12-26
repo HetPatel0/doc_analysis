@@ -49,12 +49,26 @@ def embed_batched(
     batch_size: int,
     *,
     label: str = "embeddings",
+    max_retries: int = 0,
+    retry_base_delay: float = 1.0,
 ) -> list[list[float]]:
     """Embed ``texts`` in bounded batches and verify output cardinality."""
+    from app.services import upstream
+
     step = max(1, batch_size)
     vectors: list[list[float]] = []
     for start in range(0, len(texts), step):
-        vectors.extend(embedding_model.embed_documents(texts[start : start + step]))
+        batch = texts[start : start + step]
+        if max_retries > 0:
+            batch_vectors = upstream.call_with_transient_retry(
+                lambda b=batch: embedding_model.embed_documents(b),
+                max_retries=max_retries,
+                base_delay=retry_base_delay,
+                label=label,
+            )
+        else:
+            batch_vectors = embedding_model.embed_documents(batch)
+        vectors.extend(batch_vectors)
     if len(vectors) != len(texts):
         raise ValueError(
             f"expected {len(texts)} {label}, the provider returned {len(vectors)}"

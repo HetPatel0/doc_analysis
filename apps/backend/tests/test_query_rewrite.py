@@ -147,3 +147,18 @@ def test_empty_model_output_falls_back(rewrite_deps, monkeypatch):
     result = query_rewrite.rewrite_query(request("and the price?"))
 
     assert result == "tell me about the Team plan\nand the price?"
+
+
+def test_concrete_question_with_history_skips_rewrite_call(rewrite_deps, monkeypatch):
+    monkeypatch.setattr(
+        query_rewrite.deps,
+        "get_llm",
+        lambda: pytest.fail("rewrite model must not be called for standalone questions"),
+    )
+
+    result = query_rewrite.rewrite_query(
+        request("What are the support hours on weekends?")
+    )
+
+    assert result == "tell me about the Team plan\nWhat are the support hours on weekends?"
+    assert FakePrompt.calls == []

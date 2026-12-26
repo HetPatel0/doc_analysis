@@ -8,6 +8,7 @@ import {
   type PassageSelection,
 } from "@/components/selection-toolbar";
 import { Textarea } from "@/components/ui/textarea";
+import type { DocumentSummary } from "@/lib/workspace-types";
 
 const STARTER_PROMPTS = [
   "Summarize this document",
@@ -24,6 +25,8 @@ type ChatComposerProps = {
   documentFileName: string | null;
   hasDocument: boolean;
   documentReady: boolean;
+  documentStatus?: DocumentSummary["status"] | null;
+  documentStalled?: boolean;
   isSending: boolean;
   isPreparing: boolean;
   canSend: boolean;
@@ -50,6 +53,8 @@ export function ChatComposer({
   documentFileName,
   hasDocument,
   documentReady,
+  documentStatus = null,
+  documentStalled = false,
   isSending,
   isPreparing,
   canSend,
@@ -71,9 +76,13 @@ export function ChatComposer({
         ? isSending
           ? "Streaming response…"
           : "Enter to send · Shift+Enter for a new line"
-        : hasDocument
-          ? "Indexing in progress — questions unlock when ready"
-          : "PDF, DOCX, TXT, MD · Guest: 1 file, 3 chats";
+        : documentStatus === "failed"
+          ? "Indexing failed — use Retry indexing to try again"
+          : documentStalled
+            ? "Indexing stopped making progress — retry to unlock chat"
+            : hasDocument
+              ? "Indexing in progress — questions unlock when ready"
+              : "PDF, DOCX, TXT, MD · Guest: 1 file, 3 chats";
 
   return (
     <div className="shrink-0 bg-gradient-to-t from-background via-background to-background/0 px-5 pb-3.5 pt-2">
@@ -166,9 +175,13 @@ export function ChatComposer({
                 ? quotedPassage
                   ? "Ask a question about this passage…"
                   : "Ask a question grounded in this document…"
-                : hasDocument
-                  ? "Wait until indexing finishes…"
-                  : "Add a document to enable chat"
+                : documentStatus === "failed"
+                  ? "Indexing failed — retry in the document panel"
+                  : documentStalled
+                    ? "Indexing stalled — retry in the document panel"
+                    : hasDocument
+                      ? "Wait until indexing finishes…"
+                      : "Add a document to enable chat"
             }
             disabled={
               !documentReady || isSending || (limitReached && !isAuthenticated)

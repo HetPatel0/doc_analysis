@@ -176,6 +176,55 @@ def _build_hybrid_sql(fts_config: str) -> str:
                  coalesce(fts_rank, 1000000) asc
     """
 
+def _build_fts_sql(fts_config: str) -> str:
+    """Return single-query FTS SQL (strict websearch + OR fallback, no embeddings)."""
+    cfg = _resolve_fts_config(fts_config)
+    return f"""
+        with fts_strict_candidates as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   ts_rank_cd(search_vector, websearch_to_tsquery('{cfg}', %(query)s)) as rank_score
+            from document_chunk
+            where document_id = %(doc_id)s
+              and search_vector @@ websearch_to_tsquery('{cfg}', %(query)s)
+            order by rank_score desc, chunk_index asc
+            limit %(limit)s
+        ),
+        fts_strict as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   row_number() over (order by rank_score desc, chunk_index asc) as fts_rank
+            from fts_strict_candidates
+        ),
+        fts_fallback_candidates as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   ts_rank_cd(
+                       search_vector,
+                       to_tsquery('{cfg}', nullif(%(or_query)s, ''))
+                   ) as rank_score
+            from document_chunk
+            where document_id = %(doc_id)s
+              and not exists (select 1 from fts_strict)
+              and %(or_query)s <> ''
+              and search_vector @@ to_tsquery('{cfg}', nullif(%(or_query)s, ''))
+            order by rank_score desc, chunk_index asc
+            limit %(limit)s
+        ),
+        fts_fallback as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   row_number() over (order by rank_score desc, chunk_index asc) as fts_rank
+            from fts_fallback_candidates
+        )
+        select chunk_index, page_number, start_index, source_label, content,
+               null::integer as dense_rank, fts_rank
+        from (
+            select * from fts_strict
+            union all
+            select * from fts_fallback
+        ) combined
+        order by fts_rank asc, chunk_index asc
+        limit %(limit)s
+    """
+
+
 STATUS_FIELDS = (
     "document_id",
     "file_name",
@@ -248,6 +297,10 @@ class Store(Protocol):
         k: int,
         *,
         rrf_k: int = 60,
+    ) -> list[Document]: ...
+
+    def fts_search(
+        self, document_id: str, query_text: str, k: int
     ) -> list[Document]: ...
 
     def count_chunks(self, document_id: str) -> int: ...
@@ -877,6 +930,46 @@ class PostgresStore:
             for row in rows
         ]
 
+    def fts_search(
+        self, document_id: str, query_text: str, k: int
+    ) -> list[Document]:
+        """Lexical-only fallback search using the Postgres tsvector GIN index."""
+        if k <= 0:
+            return []
+        self.ensure_schema()
+        from psycopg.rows import dict_row
+
+        or_query = retrieval.fts_fallback_query(query_text)
+        sql = _build_fts_sql(self._fts_config)
+        params = {
+            "doc_id": document_id,
+            "query": query_text,
+            "or_query": or_query,
+            "limit": int(k),
+        }
+        with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+        return [
+            Document(
+                page_content=row["content"],
+                metadata={
+                    "document_id": document_id,
+                    "chunk_index": row["chunk_index"],
+                    "page_number": row["page_number"],
+                    "start_index": row["start_index"],
+                    "source_label": row["source_label"],
+                    "dense_rank": None,
+                    "fts_rank": (
+                        int(row["fts_rank"])
+                        if row.get("fts_rank") is not None
+                        else None
+                    ),
+                },
+            )
+            for row in rows
+        ]
+
     def count_chunks(self, document_id: str) -> int:
         self.ensure_schema()
         with self._connect() as conn, conn.cursor() as cur:
@@ -1071,6 +1164,40 @@ class MemoryStore:
             metadata["dense_rank"] = dense_rank.get(idx)
             metadata["fts_rank"] = fts_rank.get(idx)
             metadata["rrf_score"] = rrf_score
+            results.append(Document(page_content=doc.page_content, metadata=metadata))
+        return results
+
+    def fts_search(
+        self, document_id: str, query_text: str, k: int
+    ) -> list[Document]:
+        """Lexical-only fallback search over in-memory chunks using BM25."""
+        if k <= 0:
+            return []
+        with self._lock:
+            entries = list(self.chunks.get(document_id, []))
+        if not entries:
+            return []
+        query_tokens = retrieval.tokenize(query_text)
+        if not query_tokens:
+            return []
+        corpus = [retrieval.tokenize(doc.page_content) for doc, _ in entries]
+        scores = retrieval.BM25(corpus).scores(query_tokens)
+
+        def _chunk_order(item: tuple[int, tuple[Document, list[float]]]) -> int:
+            idx, (doc, _) = item
+            chunk_idx = (doc.metadata or {}).get("chunk_index")
+            return chunk_idx if isinstance(chunk_idx, int) else idx
+
+        ranked = sorted(
+            (item for item in enumerate(entries) if scores[item[0]] > 0),
+            key=lambda item: (-scores[item[0]], _chunk_order(item)),
+        )[:k]
+        results: list[Document] = []
+        for rank, (idx, _) in enumerate(ranked, start=1):
+            doc = entries[idx][0]
+            metadata = dict(doc.metadata or {})
+            metadata["dense_rank"] = None
+            metadata["fts_rank"] = rank
             results.append(Document(page_content=doc.page_content, metadata=metadata))
         return results
 

@@ -72,12 +72,14 @@ def is_concrete_question(message: str) -> bool:
         return False
 
     raw = retrieval.TOKEN_RE.findall(lowered)
-    return not any(token in ANAPHORS for token in raw[:4])
+    return not any(token in ANAPHORS for token in raw)
 
 
 def should_rewrite_query(request: ChatRequest) -> bool:
-    """Rewrite only when earlier turns give the model something to resolve."""
-    return useful_history(request.history)
+    """Rewrite only when earlier turns exist and the question needs resolution."""
+    return useful_history(request.history) and not is_concrete_question(
+        request.message
+    )
 
 
 def _clean_rewrite(raw: Any) -> str:

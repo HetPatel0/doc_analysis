@@ -207,13 +207,21 @@ def test_should_rewrite_needs_history():
     follow_up = ChatRequest(document_id="doc", message="and the price?")
     assert qr.should_rewrite_query(follow_up) is False
 
-    with_history = ChatRequest(
+    history = [{"role": "user", "content": "tell me about the Team plan"}]
+    standalone_with_history = ChatRequest(
         document_id="doc",
         message="What are the support hours?",
-        history=[{"role": "user", "content": "tell me about the Team plan"}],
+        history=history,
     )
-    assert qr.useful_history(with_history.history) is True
-    assert qr.should_rewrite_query(with_history) is True
+    assert qr.useful_history(standalone_with_history.history) is True
+    assert qr.should_rewrite_query(standalone_with_history) is False
+
+    anaphoric_with_history = ChatRequest(
+        document_id="doc",
+        message="How much version history does it include?",
+        history=history,
+    )
+    assert qr.should_rewrite_query(anaphoric_with_history) is True
 
 
 def test_fts_fallback_query_handles_hyphenated_codes_and_punctuation():

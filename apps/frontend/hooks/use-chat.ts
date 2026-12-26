@@ -34,14 +34,25 @@ const initialMessages: Message[] = [
 ];
 
 function documentIntroMessage(document: DocumentSummary): Message {
+  let statusLine: string;
+  if (document.status === "ready") {
+    statusLine = "You can ask questions now.";
+  } else if (document.status === "failed") {
+    const detail = document.error?.trim();
+    statusLine = detail
+      ? `Indexing failed. ${detail} Use "Retry indexing" in the document pane to try again.`
+      : 'Indexing failed. Use "Retry indexing" in the document pane to try again.';
+  } else if (document.stalled) {
+    statusLine =
+      'Indexing stopped making progress. Use "Retry indexing" in the document pane to try again.';
+  } else {
+    statusLine = "Indexing is still in progress.";
+  }
+
   return {
     id: `document-${document.documentId}`,
     role: "assistant",
-    content: `Current document: "${document.fileName}". ${
-      document.status === "ready"
-        ? "You can ask questions now."
-        : "Indexing is still in progress."
-    }`,
+    content: `Current document: "${document.fileName}". ${statusLine}`,
   };
 }
 
@@ -219,6 +230,26 @@ export function useChat({
       cancelled = true;
     };
   }, [document?.documentId]);
+
+  // Keep the intro status message aligned with live status changes (e.g.
+  // indexing -> failed or stalled -> queued -> ready) when no user messages
+  // exist yet, including entries restored from chat-cache.
+  useEffect(() => {
+    if (!document) {
+      return;
+    }
+    const introId = `document-${document.documentId}`;
+    const updatedIntro = documentIntroMessage(document);
+    setMessages((current) => {
+      const idx = current.findIndex((item) => item.id === introId);
+      if (idx === -1 || current[idx].content === updatedIntro.content) {
+        return current;
+      }
+      const next = current.map((item, i) => (i === idx ? updatedIntro : item));
+      setCachedMessages(document.documentId, next);
+      return next;
+    });
+  }, [document]);
 
   const handleSend = useCallback(
     async (overridePrompt?: string) => {

@@ -277,6 +277,11 @@ def test_db_disconnect_during_index_marks_failed_and_recovers_on_retry(
 def test_mistral_429_and_timeout_during_embeddings_fail_cleanly_and_retry(
     monkeypatch, exc_factory
 ):
+    from app.config import settings
+
+    # Disable in-request transient retries so this drill exercises the
+    # exhausted-failure + manual-retry recovery path deterministically.
+    monkeypatch.setattr(settings, "embedding_max_retries", 0)
     pages = ["Mistral drill content " * 25]
     flaky_embed = MagicMock()
     flaky_embed.embed_documents.side_effect = [
