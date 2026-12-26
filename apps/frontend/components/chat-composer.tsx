@@ -1,7 +1,12 @@
 "use client";
 
-import { ArrowUp, FileText, LoaderCircle, Paperclip, Square } from "lucide-react";
+import type { RefObject } from "react";
+import { ArrowUp, FileText, LoaderCircle, Paperclip, Square, X } from "lucide-react";
 
+import {
+  formatSelectionCoordinate,
+  type PassageSelection,
+} from "@/components/selection-toolbar";
 import { Textarea } from "@/components/ui/textarea";
 
 const STARTER_PROMPTS = [
@@ -26,6 +31,9 @@ type ChatComposerProps = {
   limitReached: boolean;
   isAuthenticated: boolean;
   showStarters: boolean;
+  quotedPassage?: PassageSelection | null;
+  onClearQuotedPassage?: () => void;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**
@@ -49,7 +57,13 @@ export function ChatComposer({
   limitReached,
   isAuthenticated,
   showStarters,
+  quotedPassage = null,
+  onClearQuotedPassage,
+  textareaRef,
 }: ChatComposerProps) {
+  const quoteCoord = quotedPassage
+    ? formatSelectionCoordinate(quotedPassage)
+    : null;
   const composerHint =
     limitReached && !isAuthenticated
       ? "Guest limit reached — log in to continue"
@@ -86,7 +100,53 @@ export function ChatComposer({
               : "rounded-2xl border border-border bg-card/70 transition-colors"
           }
         >
+          {quotedPassage ? (
+            <div
+              data-quoted-passage
+              className="mx-2.5 mt-2.5 flex items-start gap-2.5 rounded-xl border border-border bg-secondary/60 px-3 py-2"
+            >
+              <div
+                aria-hidden
+                className="mt-0.5 h-8 w-0.5 shrink-0 rounded-full bg-evidence"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5 flex items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Selected passage
+                  </span>
+                  {quoteCoord ? (
+                    <span className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums text-muted-foreground">
+                      {quoteCoord}
+                    </span>
+                  ) : null}
+                  {quotedPassage.truncated ? (
+                    <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                      Trimmed to 2,000 chars
+                    </span>
+                  ) : null}
+                </div>
+                <p className="line-clamp-2 text-[12px] leading-relaxed text-foreground/85">
+                  {quotedPassage.truncated
+                    ? `${quotedPassage.text}…`
+                    : quotedPassage.text}
+                </p>
+              </div>
+              {onClearQuotedPassage ? (
+                <button
+                  type="button"
+                  onClick={onClearQuotedPassage}
+                  aria-label="Remove quoted passage"
+                  title="Remove quoted passage"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <Textarea
+            ref={textareaRef}
             value={prompt}
             onChange={(event) => onPromptChange(event.target.value)}
             onKeyDown={(event) => {
@@ -103,7 +163,9 @@ export function ChatComposer({
             }}
             placeholder={
               documentReady
-                ? "Ask a question grounded in this document…"
+                ? quotedPassage
+                  ? "Ask a question about this passage…"
+                  : "Ask a question grounded in this document…"
                 : hasDocument
                   ? "Wait until indexing finishes…"
                   : "Add a document to enable chat"

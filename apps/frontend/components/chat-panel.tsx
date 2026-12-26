@@ -7,6 +7,7 @@ import { ChatComposer } from "@/components/chat-composer";
 import { ChatMessage, type Message } from "@/components/chat-message";
 import { PdfDropzone } from "@/components/pdf-dropzone";
 import { ScrollArea } from "@/components/scroll-area";
+import type { PassageSelection } from "@/components/selection-toolbar";
 import { type UploadPhase } from "@/hooks/use-document-lifecycle";
 import { cn } from "@/lib/utils";
 import {
@@ -52,6 +53,9 @@ type ChatPanelProps = {
   onStop: () => void;
   onRetryMessage: (prompt: string) => void;
   onCitationClick: (citation: Citation) => void;
+  quotedPassage?: PassageSelection | null;
+  onClearQuotedPassage?: () => void;
+  composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**
@@ -88,6 +92,9 @@ export function ChatPanel({
   onStop,
   onRetryMessage,
   onCitationClick,
+  quotedPassage = null,
+  onClearQuotedPassage,
+  composerTextareaRef,
 }: ChatPanelProps) {
   const documentReady = document?.status === "ready";
   const locationLabel = document
@@ -247,6 +254,9 @@ export function ChatPanel({
         limitReached={limitReached}
         isAuthenticated={isAuthenticated}
         showStarters={showStarters}
+        quotedPassage={quotedPassage}
+        onClearQuotedPassage={onClearQuotedPassage}
+        textareaRef={composerTextareaRef}
       />
     </PdfDropzone>
   );

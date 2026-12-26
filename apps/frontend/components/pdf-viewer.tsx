@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 
 import { ScrollArea } from "@/components/scroll-area";
+import {
+  SelectionToolbar,
+  type PassageSelection,
+} from "@/components/selection-toolbar";
 import { invalidatePdfCache, loadPdfData } from "@/lib/pdf-cache";
 import {
   MAX_TOTAL_MATCHES,
@@ -58,6 +62,12 @@ type PdfViewerProps = {
   onSearchOpenChange?: (open: boolean) => void;
   /** Optional container defining where scoped Ctrl/Cmd+F opens in-PDF search. */
   shortcutScopeRef?: RefObject<HTMLElement | null>;
+  /** Document filename used for Copy + Cite formatting. */
+  fileName?: string;
+  /** Optional reason explaining why Explain/Ask are disabled. */
+  aiDisabledReason?: string | null;
+  onExplainSelection?: (selection: PassageSelection) => void;
+  onAskSelection?: (selection: PassageSelection) => void;
 };
 
 const MIN_ZOOM = 0.6;
@@ -97,6 +107,10 @@ export function PdfViewer({
   isSearchOpen: controlledSearchOpen,
   onSearchOpenChange,
   shortcutScopeRef,
+  fileName = "Document",
+  aiDisabledReason = null,
+  onExplainSelection,
+  onAskSelection,
 }: PdfViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageFrameRef = useRef<HTMLDivElement>(null);
@@ -631,7 +645,7 @@ export function PdfViewer({
     <div
       ref={frameRef}
       tabIndex={-1}
-      className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col outline-none"
+      className="relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-col outline-none"
     >
       {isSearchOpen && !loadError ? (
         <div
@@ -801,6 +815,22 @@ export function PdfViewer({
           )}
         </ScrollArea>
       )}
+
+      {!loadError ? (
+        <SelectionToolbar
+          containerRef={pageFrameRef}
+          positionRef={frameRef}
+          scrollContainerRef={viewportRef}
+          fileName={fileName}
+          sourceKind="pdf"
+          page={effectivePage}
+          isActive={isActive}
+          aiDisabledReason={aiDisabledReason}
+          dockOffsetClass="bottom-14"
+          onExplain={onExplainSelection}
+          onAsk={onAskSelection}
+        />
+      ) : null}
 
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-background px-3">
         <div className="flex items-center gap-0.5">

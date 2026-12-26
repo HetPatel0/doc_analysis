@@ -27,6 +27,11 @@ import { AuthForm, type AuthMode } from "@/components/auth-form";
 import { ChatPanel } from "@/components/chat-panel";
 import { DocSidebar } from "@/components/doc-sidebar";
 import { DocumentPanel } from "@/components/document-panel";
+import {
+  formatExplainPrompt,
+  formatQuotedQuestion,
+  type PassageSelection,
+} from "@/components/selection-toolbar";
 import { UrlImportDialog } from "@/components/url-import-dialog";
 import { useChat } from "@/hooks/use-chat";
 import { useDocumentLifecycle } from "@/hooks/use-document-lifecycle";
@@ -37,6 +42,7 @@ export default function PdfChatShell() {
   const sessionQuery = authClient.useSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesViewportRef = useRef<HTMLDivElement>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const shouldAutoScrollRef = useRef(true);
 
   const { theme, toggleTheme } = useTheme();
@@ -63,6 +69,10 @@ export default function PdfChatShell() {
   });
   const [panelTab, setPanelTab] = useState<"document" | "insights">("document");
   const [mobileTab, setMobileTab] = useState<"chat" | "document">("chat");
+  const [quotedPassage, setQuotedPassage] = useState<{
+    documentId: string;
+    selection: PassageSelection;
+  } | null>(null);
 
   // Warm the PDF chunk during idle startup so opening the first document never
   // shows a dynamic-import spinner.
@@ -155,6 +165,50 @@ export default function PdfChatShell() {
     viewer.documentId === activeDocumentId ? viewer.highlightText : null;
   const viewerHighlightNonce =
     viewer.documentId === activeDocumentId ? viewer.highlightNonce : 0;
+  const activeQuotedPassage =
+    quotedPassage && quotedPassage.documentId === activeDocumentId
+      ? quotedPassage.selection
+      : null;
+
+  const selectionAiDisabledReason = !documentReady
+    ? "Available once indexing finishes"
+    : limitReached && !isAuthenticated
+      ? "Guest chat limit reached — log in to continue"
+      : chat.isSending
+        ? "Wait for the current response to finish"
+        : null;
+
+  function handleExplainSelection(selection: PassageSelection) {
+    if (!activeDocumentId || selectionAiDisabledReason) {
+      return;
+    }
+    setQuotedPassage(null);
+    setMobileTab("chat");
+    shouldAutoScrollRef.current = true;
+    void chat.handleSend(formatExplainPrompt(selection));
+  }
+
+  function handleAskSelection(selection: PassageSelection) {
+    if (!activeDocumentId || selectionAiDisabledReason) {
+      return;
+    }
+    setQuotedPassage({ documentId: activeDocumentId, selection });
+    setMobileTab("chat");
+    requestAnimationFrame(() => {
+      composerTextareaRef.current?.focus();
+    });
+  }
+
+  function handleComposerSend() {
+    if (activeQuotedPassage) {
+      const composed = formatQuotedQuestion(activeQuotedPassage, chat.prompt);
+      setQuotedPassage(null);
+      shouldAutoScrollRef.current = true;
+      void chat.handleSend(composed);
+      return;
+    }
+    void chat.handleSend();
+  }
 
   function setViewerPage(page: number) {
     setViewer({
@@ -471,12 +525,15 @@ export default function PdfChatShell() {
               onImportUrlClick={() => setShowUrlImport(true)}
               onSignInClick={() => openAuth("sign-in")}
               onPromptChange={chat.setPrompt}
-              onSend={() => void chat.handleSend()}
+              onSend={handleComposerSend}
               onStop={chat.handleStop}
               onRetryMessage={(retryPrompt) =>
                 void chat.handleSend(retryPrompt)
               }
               onCitationClick={handleCitationClick}
+              quotedPassage={activeQuotedPassage}
+              onClearQuotedPassage={() => setQuotedPassage(null)}
+              composerTextareaRef={composerTextareaRef}
             />
           </section>
 
@@ -510,6 +567,9 @@ export default function PdfChatShell() {
                     : undefined
                 }
                 onRetry={document ? () => void handleRetryDocument() : undefined}
+                aiDisabledReason={selectionAiDisabledReason}
+                onExplainSelection={handleExplainSelection}
+                onAskSelection={handleAskSelection}
               />
             </section>
           ) : null}

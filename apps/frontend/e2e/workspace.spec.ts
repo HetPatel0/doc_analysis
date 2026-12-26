@@ -490,4 +490,116 @@ test.describe("Bookify workspace", () => {
     await page.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(page.getByText("research-notes.txt")).toHaveCount(0);
   });
+
+  test("select-to-ask toolbar: appears on text selection, supports Ask chip, Explain, Copy + Cite, Escape, and mobile docking", async ({
+    page,
+  }) => {
+    const state = createInitialState();
+    const sentMessages: string[] = [];
+    await installApiMocks(page, state);
+
+    await page.route("**/api/documents/chat/stream", async (route) => {
+      const body = route.request().postDataJSON() as {
+        documentId: string;
+        message: string;
+      };
+      sentMessages.push(body.message);
+      state.chatsUsed += 1;
+
+      const sseBody = encodeSse([
+        {
+          event: "sources",
+          data: {
+            sources: ["chunk 2"],
+            citations: [{ label: "chunk 2", page: null, chunk: 2 }],
+          },
+        },
+        {
+          event: "token",
+          data: { token: "That passage explains hybrid retrieval." },
+        },
+        { event: "done", data: { ok: true } },
+      ]);
+
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: sseBody,
+      });
+    });
+
+    await page.goto("/");
+
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("mock"),
+    });
+
+    await expect(page.getByText(/Ready · 2 chunks/)).toBeVisible({
+      timeout: 10_000,
+    });
+    const chunkTwo = page.locator('[data-chunk="2"]');
+    await expect(chunkTwo).toBeVisible();
+
+    const selectChunkTwo = async () => {
+      await page.evaluate(() => {
+        const target = document.querySelector('[data-chunk="2"]');
+        if (!target || !target.firstChild) {
+          throw new Error("chunk 2 text node missing");
+        }
+        const range = document.createRange();
+        range.setStart(target.firstChild, 0);
+        range.setEnd(target.firstChild, 36);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+    };
+
+    // 1. Reveals toolbar with chunk coordinate and dismisses on Escape.
+    await selectChunkTwo();
+    const toolbar = page.getByRole("toolbar", { name: "Selection actions" });
+    await expect(toolbar).toBeVisible();
+    await expect(toolbar.getByText("chunk 2")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(toolbar).toHaveCount(0);
+
+    // 2. Ask attaches quoted passage chip and focuses composer without auto-sending.
+    await selectChunkTwo();
+    await expect(toolbar).toBeVisible();
+    await toolbar.getByRole("button", { name: "Ask" }).click();
+
+    const quoteChip = page.locator("[data-quoted-passage]");
+    await expect(quoteChip).toBeVisible();
+    await expect(quoteChip.getByText("chunk 2")).toBeVisible();
+    const composer = page.getByPlaceholder("Ask a question about this passage…");
+    await expect(composer).toBeFocused();
+    expect(sentMessages).toHaveLength(0);
+
+    await composer.fill("Why does this matter?");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(quoteChip).toHaveCount(0);
+    await expect.poll(() => sentMessages.length).toBe(1);
+    expect(sentMessages[0]).toContain("(chunk 2)");
+    expect(sentMessages[0]).toContain("Why does this matter?");
+
+    // 3. Explain immediately sends a citation-tagged prompt.
+    await selectChunkTwo();
+    await expect(toolbar).toBeVisible();
+    await toolbar.getByRole("button", { name: "Explain" }).click();
+    await expect.poll(() => sentMessages.length).toBe(2);
+    expect(sentMessages[1]).toContain("Explain this passage from chunk 2");
+
+    // 4. Mobile docks toolbar near the bottom of the viewer pane.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("tab", { name: /Document/ }).click();
+    await expect(chunkTwo).toBeVisible();
+    await selectChunkTwo();
+    await expect(toolbar).toBeVisible();
+    await expect(toolbar).toHaveClass(/inset-x-3/);
+  });
 });

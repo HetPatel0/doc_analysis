@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { FileText, LoaderCircle, Search, Trash2 } from "lucide-react";
 
 import { DocumentInsights } from "@/components/document-insights";
+import type { PassageSelection } from "@/components/selection-toolbar";
 import {
   SOURCE_KIND_LABEL,
   isPdfDocument,
@@ -79,6 +80,9 @@ type DocumentPanelProps = {
   onDelete?: () => void;
   isRetrying?: boolean;
   onRetry?: () => void;
+  aiDisabledReason?: string | null;
+  onExplainSelection?: (selection: PassageSelection) => void;
+  onAskSelection?: (selection: PassageSelection) => void;
 };
 
 const subscribeNoop = () => () => {};
@@ -102,6 +106,9 @@ export function DocumentPanel({
   onDelete,
   isRetrying = false,
   onRetry,
+  aiDisabledReason = null,
+  onExplainSelection,
+  onAskSelection,
 }: DocumentPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [internalTab, setInternalTab] = useState<"document" | "insights">(
@@ -336,12 +343,21 @@ export function DocumentPanel({
                 setSearchOpenDocId(open ? document.documentId : null)
               }
               shortcutScopeRef={panelRef}
+              fileName={document.fileName}
+              aiDisabledReason={aiDisabledReason}
+              onExplainSelection={onExplainSelection}
+              onAskSelection={onAskSelection}
             />
           ) : (
             <TextViewer
               key={document.documentId}
               documentId={document.documentId}
               chunk={chunk}
+              fileName={document.fileName}
+              isActive={tab === "document"}
+              aiDisabledReason={aiDisabledReason}
+              onExplainSelection={onExplainSelection}
+              onAskSelection={onAskSelection}
             />
           )}
         </div>

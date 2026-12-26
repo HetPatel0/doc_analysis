@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, LoaderCircle } from "lucide-react";
 
 import { ScrollArea } from "@/components/scroll-area";
+import {
+  SelectionToolbar,
+  type PassageSelection,
+} from "@/components/selection-toolbar";
 import { cn } from "@/lib/utils";
 
 export type TextChunk = {
@@ -18,6 +22,11 @@ type TextViewerProps = {
   documentId: string;
   /** 1-based chunk to scroll to and highlight, usually from a citation. */
   chunk: number | null;
+  fileName?: string;
+  isActive?: boolean;
+  aiDisabledReason?: string | null;
+  onExplainSelection?: (selection: PassageSelection) => void;
+  onAskSelection?: (selection: PassageSelection) => void;
 };
 
 type Segment = {
@@ -79,7 +88,16 @@ function buildSegments(text: string, chunks: TextChunk[]): Segment[] {
   return segments.filter((segment) => segment.text.length > 0);
 }
 
-export function TextViewer({ documentId, chunk }: TextViewerProps) {
+export function TextViewer({
+  documentId,
+  chunk,
+  fileName = "Document",
+  isActive = true,
+  aiDisabledReason = null,
+  onExplainSelection,
+  onAskSelection,
+}: TextViewerProps) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState<LoadedText | null>(null);
@@ -186,28 +204,42 @@ export function TextViewer({ documentId, chunk }: TextViewerProps) {
   }
 
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportRef={viewportRef}>
-      <div className="mx-auto w-full max-w-[760px] px-5 py-6">
-        <article
-          ref={containerRef}
-          className="flex flex-col gap-1 rounded-xl border border-border bg-card px-6 py-7 text-[13.5px] leading-[1.75] text-foreground/90 shadow-paper"
-        >
-          {segments.map((segment, index) => (
-            <div
-              key={`${segment.chunk ?? "body"}-${index}`}
-              data-chunk={segment.chunk ?? undefined}
-              className={cn(
-                "whitespace-pre-wrap break-words rounded-md px-2.5 py-1 transition-colors",
-                segment.chunk !== null &&
-                  segment.chunk === chunk &&
-                  "bg-accent text-foreground ring-1 ring-evidence/30"
-              )}
-            >
-              {segment.text}
-            </div>
-          ))}
-        </article>
-      </div>
-    </ScrollArea>
+    <div ref={wrapperRef} className="relative flex min-h-0 flex-1 flex-col">
+      <ScrollArea className="min-h-0 flex-1" viewportRef={viewportRef}>
+        <div className="mx-auto w-full max-w-[760px] px-5 py-6">
+          <article
+            ref={containerRef}
+            className="flex flex-col gap-1 rounded-xl border border-border bg-card px-6 py-7 text-[13.5px] leading-[1.75] text-foreground/90 shadow-paper"
+          >
+            {segments.map((segment, index) => (
+              <div
+                key={`${segment.chunk ?? "body"}-${index}`}
+                data-chunk={segment.chunk ?? undefined}
+                className={cn(
+                  "whitespace-pre-wrap break-words rounded-md px-2.5 py-1 transition-colors",
+                  segment.chunk !== null &&
+                    segment.chunk === chunk &&
+                    "bg-accent text-foreground ring-1 ring-evidence/30"
+                )}
+              >
+                {segment.text}
+              </div>
+            ))}
+          </article>
+        </div>
+      </ScrollArea>
+
+      <SelectionToolbar
+        containerRef={containerRef}
+        positionRef={wrapperRef}
+        scrollContainerRef={viewportRef}
+        fileName={fileName}
+        sourceKind="text"
+        isActive={isActive}
+        aiDisabledReason={aiDisabledReason}
+        onExplain={onExplainSelection}
+        onAsk={onAskSelection}
+      />
+    </div>
   );
 }
