@@ -23,7 +23,15 @@ from app.observability import (
     set_document_context,
 )
 from app.schemas import DocumentStatusResponse
-from app.services import chunking, formatting, insights, loaders, ocr, url_import
+from app.services import (
+    chunking,
+    formatting,
+    insights,
+    loaders,
+    ocr,
+    upstream,
+    url_import,
+)
 from app.services.errors import (
     ConflictError,
     NotFoundError,
@@ -240,6 +248,8 @@ def ensure_document_exists(
         raise ValidationError(status.error or "Document indexing failed.")
     if status.status != "ready":
         raise ConflictError("Document is still being indexed.")
+    if status.chunks_indexed is not None and status.chunks_indexed > 0:
+        return
     if active_store.count_chunks(document_id) == 0:
         raise NotFoundError("Document index not found.")
 
@@ -479,6 +489,7 @@ def queue_retry(
         status="queued",
         source_kind=status.source_kind,
         mime_type=status.mime_type,
+        index_attempts=(status.index_attempts or 0) + 1,
         store=active_store,
     )
     return QueuedDocument(
@@ -602,6 +613,7 @@ def _index_document(
     ocr_used = False
     ocr_provider: str | None = None
     is_pdf = loaders.loader_kind(kind) == loaders.PDF
+    stage = "loading"
 
     try:
         with _materialize_upload(upload_path) as local_path:
@@ -659,14 +671,18 @@ def _index_document(
                 }
             )
 
+        stage = "embedding"
         step = time.perf_counter()
         embeddings = embed_batched(
             [chunk.page_content for chunk in chunks],
             embedding_model or deps.get_embedding_model(),
             settings.embedding_batch_size,
+            max_retries=settings.embedding_max_retries,
+            retry_base_delay=settings.embedding_retry_base_seconds,
         )
         embed_seconds = time.perf_counter() - step
 
+        stage = "storing"
         step = time.perf_counter()
         active_store.replace_chunks(document_id, chunks, embeddings)
         store_seconds = time.perf_counter() - step
@@ -689,7 +705,21 @@ def _index_document(
             store=active_store,
         )
     except Exception as exc:
-        capture_exception(exc)
+        root_exc = upstream.unwrap_exception(exc)
+        translated = (
+            upstream.translate_upstream_error(
+                exc,
+                service=(
+                    "Mistral's embedding service"
+                    if stage == "embedding"
+                    else "Mistral's service"
+                ),
+            )
+            if stage in {"embedding", "ocr"}
+            else None
+        )
+        user_error = str(translated) if translated else str(root_exc)
+        capture_exception(root_exc)
         if _document_was_deleted(document_id, store=active_store):
             active_store.delete_document(document_id)
             return
@@ -699,7 +729,7 @@ def _index_document(
             status="failed",
             source_kind=kind,
             mime_type=mime,
-            error=str(exc),
+            error=user_error,
             insights_status="unavailable",
             store=active_store,
         )
@@ -708,19 +738,20 @@ def _index_document(
             "indexing",
             "Indexing failed",
             level="error",
-            data={"document_id": document_id, "error": str(exc)},
+            data={"document_id": document_id, "error": user_error, "stage": stage},
         )
         logger.error(
-            "index %s failed in %.2fs after load=%.2fs ocr=%.2fs chunk=%.2fs "
+            "index %s failed in %.2fs during %s after load=%.2fs ocr=%.2fs chunk=%.2fs "
             "embed=%.2fs store=%.2fs: %s",
             document_id,
             time.perf_counter() - started,
+            stage,
             load_seconds,
             ocr_seconds,
             chunk_seconds,
             embed_seconds,
             store_seconds,
-            exc,
+            root_exc,
             extra={
                 "event": "document_failed",
                 "document_id": document_id,

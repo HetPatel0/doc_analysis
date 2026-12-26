@@ -284,3 +284,81 @@ def test_postgres_schema_and_hybrid_search_iterative_scan_gating(monkeypatch, ca
     legacy_sql = "\n".join(sql for sql, _ in executed).lower()
     assert "set local hnsw.iterative_scan" not in legacy_sql
     assert "does not support hnsw.iterative_scan" in caplog.text
+
+
+def test_memory_fts_search_returns_lexical_matches():
+    store = MemoryStore()
+    store.replace_chunks(
+        "doc",
+        [
+            make_doc("General overview paragraph.", page=1, chunk=0),
+            make_doc("Error code ERR-4029 indicates timeout.", page=5, chunk=1),
+        ],
+        [[1.0, 0.0], [0.0, 1.0]],
+    )
+
+    results = store.fts_search("doc", "ERR-4029 timeout", 5)
+
+    assert len(results) == 1
+    assert "ERR-4029" in results[0].page_content
+    assert results[0].metadata["dense_rank"] is None
+    assert results[0].metadata["fts_rank"] == 1
+    assert store.fts_search("doc", "zzzzqqqq", 5) == []
+
+
+def test_postgres_fts_search_uses_strict_and_fallback_sql(monkeypatch):
+    from contextlib import contextmanager
+
+    from app.services.store import PostgresStore
+
+    executed: list[tuple[str, object]] = []
+
+    class _FakeCursor:
+        def __init__(self) -> None:
+            self._last_sql = ""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, sql: str, params=None):
+            self._last_sql = sql
+            executed.append((sql, params))
+
+        def fetchone(self):
+            if "pg_extension" in self._last_sql:
+                return ("0.8.0",)
+            return None
+
+        def fetchall(self):
+            return [
+                {
+                    "chunk_index": 1,
+                    "page_number": 5,
+                    "start_index": 0,
+                    "source_label": "p. 5, chunk 2",
+                    "content": "ERR-4029 timeout",
+                    "dense_rank": None,
+                    "fts_rank": 1,
+                }
+            ]
+
+    class _FakeConn:
+        def cursor(self, row_factory=None):
+            return _FakeCursor()
+
+    store = PostgresStore("postgresql://fake", 2, fts_config="english")
+
+    @contextmanager
+    def _fake_connect(*, register: bool = True):
+        yield _FakeConn()
+
+    monkeypatch.setattr(store, "_connect", _fake_connect)
+    docs = store.fts_search("doc", "What is ERR-4029?", 5)
+    sql_blob = "\n".join(sql for sql, _ in executed).lower()
+    assert "websearch_to_tsquery('english'" in sql_blob
+    assert "fts_fallback" in sql_blob
+    assert docs[0].metadata["dense_rank"] is None
+    assert docs[0].metadata["fts_rank"] == 1

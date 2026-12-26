@@ -2,7 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
-import { FileText, LoaderCircle, Search, Trash2 } from "lucide-react";
+import { AlertCircle, FileText, LoaderCircle, Search, Trash2 } from "lucide-react";
 
 import { DocumentInsights } from "@/components/document-insights";
 import type { PassageSelection } from "@/components/selection-toolbar";
@@ -305,13 +305,12 @@ export function DocumentPanel({
         >
           {document.status === "failed" || document.stalled ? (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-              <LoaderCircle
-                className={cn(
-                  "size-4 text-muted-foreground/60",
-                  isRetrying && "animate-spin"
-                )}
-              />
-              <p className="text-[13px] text-muted-foreground">
+              {isRetrying ? (
+                <LoaderCircle className="size-5 animate-spin text-muted-foreground/70" />
+              ) : (
+                <AlertCircle className="size-5 text-destructive/80" />
+              )}
+              <p className="max-w-[360px] text-balance text-[13px] leading-relaxed text-muted-foreground">
                 {document.status === "failed"
                   ? document.error || "This document could not be indexed."
                   : "Indexing stopped making progress."}

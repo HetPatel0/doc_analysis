@@ -9,41 +9,18 @@ from app import dependencies as deps
 from app.config import settings
 from app.observability import add_breadcrumb, capture_exception, set_document_context
 from app.schemas import ChatRequest, ChatResponse
-from app.services import documents, formatting, query_rewrite, retrieval
+from app.services import documents, formatting, query_rewrite, retrieval, upstream
 from app.services.errors import UpstreamServiceError
 from app.services.store import Store, get_store
 
 logger = logging.getLogger(__name__)
 
 
-def _translate_upstream_error(exc: Exception) -> UpstreamServiceError | None:
-    """Translate provider quota/billing failures into an actionable domain error."""
-    response = getattr(exc, "response", None)
-    status = getattr(response, "status_code", None)
-    text = str(exc).lower()
-
-    if status == 402 or "payment required" in text or "billing_no_api_budget" in text:
-        add_breadcrumb(
-            "upstream",
-            "Mistral quota/billing error (402)",
-            level="error",
-            data={"status_code": 402},
-        )
-        return UpstreamServiceError(
-            "The Mistral API account has no credits or budget configured. "
-            "Add credits in the Mistral console or use a funded API key."
-        )
-    if status == 429 or "rate limit" in text:
-        add_breadcrumb(
-            "upstream",
-            "Mistral rate limit error (429)",
-            level="warning",
-            data={"status_code": 429},
-        )
-        return UpstreamServiceError(
-            "Mistral is rate limiting this key. Try again shortly."
-        )
-    return None
+def _translate_upstream_error(
+    exc: Exception, *, service: str = "Mistral's service"
+) -> UpstreamServiceError | None:
+    """Translate provider errors (including wrapped RetryErrors) into domain errors."""
+    return upstream.translate_upstream_error(exc, service=service)
 
 
 def retrieve(
@@ -77,11 +54,67 @@ def retrieve_with_query(
     candidate_k = max(settings.retrieval_fetch_k * 2, 20)
     step = time.perf_counter()
     embedder = embedding_model or deps.get_embedding_model()
-    query_embedding = embedder.embed_query(retrieval_query)
+    query_embedding: list[float] | None = None
+    embed_error: Exception | None = None
+    retrieval_mode = "hybrid" if settings.hybrid_sql_enabled else "dense"
+    try:
+        query_embedding = upstream.call_with_transient_retry(
+            lambda: embedder.embed_query(retrieval_query),
+            max_retries=settings.chat_embedding_max_retries,
+            base_delay=0.4,
+            label="query embedding",
+        )
+    except Exception as exc:
+        if settings.chat_fts_fallback_enabled and upstream.is_transient_upstream_error(
+            exc
+        ):
+            embed_error = exc
+            retrieval_mode = "fts_fallback"
+        else:
+            mapped = _translate_upstream_error(
+                exc, service="Mistral's embedding service"
+            )
+            if mapped:
+                raise mapped from exc
+            raise
     embed_seconds = time.perf_counter() - step
 
     step = time.perf_counter()
-    if settings.hybrid_sql_enabled:
+    if query_embedding is None:
+        retrieved_docs = (
+            active_store.fts_search(
+                request.document_id, retrieval_query, candidate_k
+            )
+            if hasattr(active_store, "fts_search")
+            else []
+        )
+        if not retrieved_docs and embed_error is not None:
+            mapped = _translate_upstream_error(
+                embed_error, service="Mistral's embedding service"
+            )
+            if mapped:
+                raise mapped from embed_error
+            raise embed_error
+        logger.warning(
+            "chat %s fell back to FTS-only retrieval (%d candidates) after embedding failure: %s",
+            request.document_id,
+            len(retrieved_docs),
+            embed_error,
+            extra={
+                "event": "chat_fts_fallback",
+                "document_id": request.document_id,
+            },
+        )
+        add_breadcrumb(
+            "retrieval",
+            "Fell back to FTS-only retrieval after embedding error",
+            level="warning",
+            data={
+                "document_id": request.document_id,
+                "candidates": len(retrieved_docs),
+            },
+        )
+    elif settings.hybrid_sql_enabled:
         retrieved_docs = active_store.hybrid_search(
             request.document_id,
             retrieval_query,
@@ -102,9 +135,9 @@ def retrieve_with_query(
         rrf_k=settings.retrieval_rrf_k,
     )
     logger.info(
-        "chat %s retrieval hybrid=%s rewrite=%.3fs embed=%.3fs search=%.3fs candidates=%d",
+        "chat %s retrieval mode=%s rewrite=%.3fs embed=%.3fs search=%.3fs candidates=%d",
         request.document_id,
-        settings.hybrid_sql_enabled,
+        retrieval_mode,
         rewrite_seconds,
         embed_seconds,
         search_seconds,
@@ -113,6 +146,7 @@ def retrieve_with_query(
             "event": "chat_retrieval",
             "document_id": request.document_id,
             "chunks": len(docs),
+            "mode": retrieval_mode,
         },
     )
     add_breadcrumb(
@@ -122,6 +156,7 @@ def retrieve_with_query(
             "document_id": request.document_id,
             "candidates": len(retrieved_docs),
             "top_k": len(docs),
+            "mode": retrieval_mode,
         },
     )
     return (

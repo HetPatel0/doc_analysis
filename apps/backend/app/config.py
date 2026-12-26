@@ -75,6 +75,16 @@ class Settings:
     # mistral-embed returns 1024 floats; changing the model needs a reindex.
     embedding_dim: int = int(os.getenv("RAG_EMBEDDING_DIM", "1024"))
     embedding_batch_size: int = int(os.getenv("RAG_EMBEDDING_BATCH_SIZE", "64"))
+    # Fast exponential backoff for transient 5xx/429/timeout embedding errors.
+    # Permanent errors (e.g. 400/401/402) are never retried.
+    embedding_max_retries: int = int(os.getenv("RAG_EMBEDDING_MAX_RETRIES", "2"))
+    embedding_retry_base_seconds: float = float(
+        os.getenv("RAG_EMBEDDING_RETRY_BASE_SECONDS", "1.0")
+    )
+    chat_embedding_max_retries: int = int(
+        os.getenv("RAG_CHAT_EMBEDDING_MAX_RETRIES", "1")
+    )
+    chat_fts_fallback_enabled: bool = _flag("RAG_CHAT_FTS_FALLBACK", "true")
 
     # Query rewriting for multi-turn retrieval. Off -> always use the
     # deterministic concatenation of recent user turns + current question.

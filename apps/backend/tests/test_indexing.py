@@ -564,3 +564,61 @@ def test_watchdog_respects_advisory_lock(monkeypatch):
     recovered = documents.recover_stalled_documents()
     assert recovered == []
     assert status("locked")["status"] == "indexing"
+
+
+def test_index_failure_unwraps_retry_error_502_to_actionable_message(
+    monkeypatch, tmp_path
+):
+    import httpx
+    from tenacity import retry, retry_if_exception, stop_after_attempt, wait_none
+
+    install_fake_indexing(monkeypatch, ["A" * 400])
+
+    @retry(
+        retry=retry_if_exception(lambda _: True),
+        wait=wait_none(),
+        stop=stop_after_attempt(1),
+    )
+    def fail_502():
+        req = httpx.Request("POST", "https://api.mistral.ai/v1/embeddings")
+        raise httpx.HTTPStatusError(
+            "502 Bad Gateway", request=req, response=httpx.Response(502)
+        )
+
+    class BrokenEmbeddings:
+        def embed_documents(self, texts):
+            fail_502()
+
+    monkeypatch.setattr(
+        documents.deps, "get_embedding_model", lambda: BrokenEmbeddings()
+    )
+    monkeypatch.setattr(documents.settings, "embedding_max_retries", 0)
+
+    upload = tmp_path / "fail.pdf"
+    upload.write_bytes(b"%PDF-1.4")
+    documents.index_pdf("doc-502", "fail.pdf", upload)
+
+    result = status("doc-502")
+    assert result["status"] == "failed"
+    assert "502" in result["error"]
+    assert "embedding service" in result["error"].lower()
+    assert "RetryError" not in result["error"]
+
+
+def test_queue_retry_increments_index_attempts(monkeypatch, tmp_path):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "uploads_dir", tmp_path)
+    (tmp_path / "retry-doc-a.pdf").write_bytes(b"%PDF-1.4")
+    documents.write_document_status(
+        "retry-doc",
+        file_name="retry.pdf",
+        status="failed",
+        error="Temporary failure",
+        index_attempts=0,
+    )
+
+    documents.queue_retry("retry-doc")
+
+    assert status("retry-doc")["status"] == "queued"
+    assert status("retry-doc")["index_attempts"] == 1

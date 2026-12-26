@@ -171,7 +171,11 @@ export default function PdfChatShell() {
       : null;
 
   const selectionAiDisabledReason = !documentReady
-    ? "Available once indexing finishes"
+    ? document?.status === "failed"
+      ? "Indexing failed — retry to unlock AI actions"
+      : document?.stalled
+        ? "Indexing stalled — retry to unlock AI actions"
+        : "Available once indexing finishes"
     : limitReached && !isAuthenticated
       ? "Guest chat limit reached — log in to continue"
       : chat.isSending
