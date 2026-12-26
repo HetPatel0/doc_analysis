@@ -21,6 +21,7 @@ type UseDocumentLifecycleOptions = {
   document: DocumentSummary | null;
   setDocument: (doc: DocumentSummary | null) => void;
   refreshWorkspace: () => Promise<unknown>;
+  isDocumentDeleted?: (documentId: string) => boolean;
   onStatusMessage: (text: string) => void;
   onGuestLimitReached?: () => void;
   onReady?: () => void;
@@ -44,6 +45,7 @@ export function useDocumentLifecycle({
   document,
   setDocument,
   refreshWorkspace,
+  isDocumentDeleted,
   onStatusMessage,
   onGuestLimitReached,
   onReady,
@@ -86,8 +88,11 @@ export function useDocumentLifecycle({
     async function loadDocumentDetails() {
       try {
         for (let attempt = 0; attempt < 40; attempt += 1) {
+          if (cancelled || isDocumentDeleted?.(activeDocumentId!)) {
+            return;
+          }
           const result = await fetchDocumentStatus(activeDocumentId!);
-          if (cancelled) {
+          if (cancelled || isDocumentDeleted?.(activeDocumentId!)) {
             return;
           }
 
@@ -119,7 +124,7 @@ export function useDocumentLifecycle({
     return () => {
       cancelled = true;
     };
-  }, [activeDocumentId, document, setDocument]);
+  }, [activeDocumentId, document, isDocumentDeleted, setDocument]);
 
   // Surface crashed/stalled indexing runs restored from a workspace snapshot.
   useEffect(() => {
@@ -136,7 +141,7 @@ export function useDocumentLifecycle({
 
     void fetchDocumentStatus(activeDocumentId)
       .then((result) => {
-        if (!cancelled) {
+        if (!cancelled && !isDocumentDeleted?.(activeDocumentId)) {
           setDocument(result);
         }
       })
@@ -150,6 +155,7 @@ export function useDocumentLifecycle({
     document?.detailsPending,
     document?.status,
     document?.stalled,
+    isDocumentDeleted,
     setDocument,
   ]);
 
@@ -158,8 +164,14 @@ export function useDocumentLifecycle({
       for (let attempt = 0; attempt < 90; attempt += 1) {
         const delay = attempt < 10 ? 1000 : attempt < 30 ? 2000 : 5000;
         await new Promise((resolve) => setTimeout(resolve, delay));
+        if (isDocumentDeleted?.(documentId)) {
+          return;
+        }
 
         const result = await fetchDocumentStatus(documentId);
+        if (isDocumentDeleted?.(documentId)) {
+          return;
+        }
         setDocument(result);
 
         if (result.stalled) {
@@ -187,7 +199,7 @@ export function useDocumentLifecycle({
 
       throw new Error("Indexing is taking too long. Please try again shortly.");
     },
-    [onStatusMessage, refreshWorkspace, setDocument]
+    [isDocumentDeleted, onStatusMessage, refreshWorkspace, setDocument]
   );
 
   const uploadFile = useCallback(

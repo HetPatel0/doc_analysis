@@ -336,6 +336,50 @@ def test_delete_unknown_document_is_404(client):
     assert client.delete("/documents/missing").status_code == 404
 
 
+def test_delete_skips_pre_read_and_defers_storage_cleanup(
+    isolated_storage, monkeypatch
+):
+    from app.services.store import get_store
+
+    store = get_store()
+    documents.write_document_status("doc-fast", file_name="a.pdf", status="ready")
+    upload_path = isolated_storage["uploads"] / "doc-fast-a.pdf"
+    upload_path.write_bytes(b"%PDF")
+
+    def fail_if_read(*_args, **_kwargs):
+        raise AssertionError("delete_document must not pre-read document status")
+
+    monkeypatch.setattr(documents, "read_document_status", fail_if_read)
+    documents.delete_document("doc-fast", cleanup_storage=False)
+
+    assert store.read_status("doc-fast") is None
+    assert upload_path.exists()
+
+    documents.delete_document_storage("doc-fast")
+    assert not upload_path.exists()
+
+
+def test_delete_document_storage_retries_once_on_transient_error(monkeypatch):
+    from app.services import object_storage
+
+    attempts: list[str] = []
+
+    class FlakyStorage:
+        is_local = False
+
+        def delete_document(self, document_id: str) -> None:
+            attempts.append(document_id)
+            if len(attempts) == 1:
+                raise RuntimeError("transient S3 error")
+
+    monkeypatch.setattr(object_storage, "get_object_storage", lambda: FlakyStorage())
+    monkeypatch.setattr(documents, "get_object_storage", lambda: FlakyStorage())
+    monkeypatch.setattr(documents.time, "sleep", lambda _seconds: None)
+
+    documents.delete_document_storage("doc-retry-storage")
+    assert attempts == ["doc-retry-storage", "doc-retry-storage"]
+
+
 def test_retry_requeues_a_failed_document(client, isolated_storage, monkeypatch):
     calls: list[tuple] = []
     monkeypatch.setattr(documents, "index_document", lambda *args: calls.append(args))

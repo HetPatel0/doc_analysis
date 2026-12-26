@@ -76,7 +76,6 @@ type DocumentPanelProps = {
   highlightNonce?: number;
   activeTab?: "document" | "insights";
   onTabChange?: (tab: "document" | "insights") => void;
-  isDeleting?: boolean;
   onDelete?: () => void;
   isRetrying?: boolean;
   onRetry?: () => void;
@@ -102,7 +101,6 @@ export function DocumentPanel({
   highlightNonce = 0,
   activeTab,
   onTabChange,
-  isDeleting = false,
   onDelete,
   isRetrying = false,
   onRetry,
@@ -113,9 +111,6 @@ export function DocumentPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const [internalTab, setInternalTab] = useState<"document" | "insights">(
     "document"
-  );
-  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
-    null
   );
   const [searchOpenDocId, setSearchOpenDocId] = useState<string | null>(null);
   const isMac = useSyncExternalStore(
@@ -156,7 +151,6 @@ export function DocumentPanel({
   const kind = sourceKindOf(document);
   const viewerLabel = SOURCE_KIND_LABEL[kind];
   const isPdf = isPdfDocument(document);
-  const confirmingDelete = confirmingDeleteId === document.documentId;
   const canSearchPdf =
     isPdf &&
     tab === "document" &&
@@ -208,7 +202,7 @@ export function DocumentPanel({
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-          {canSearchPdf && !confirmingDelete ? (
+          {canSearchPdf ? (
             <button
               type="button"
               onClick={() =>
@@ -254,44 +248,15 @@ export function DocumentPanel({
             </p>
           )}
           {onDelete ? (
-            confirmingDelete ? (
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingDeleteId(null);
-                    onDelete();
-                  }}
-                  disabled={isDeleting}
-                  className="inline-flex h-7 items-center rounded-md bg-destructive px-2.5 text-[12px] font-medium text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                  {isDeleting ? "Deleting…" : "Confirm"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDeleteId(null)}
-                  disabled={isDeleting}
-                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingDeleteId(document.documentId)}
-                disabled={isDeleting}
-                aria-label="Delete document"
-                title="Delete document"
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {isDeleting ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="size-3.5" />
-                )}
-              </button>
-            )
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Delete document"
+              title="Delete document"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
           ) : null}
         </div>
       </div>

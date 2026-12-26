@@ -307,7 +307,7 @@ class Store(Protocol):
 
     def list_chunks(self, document_id: str) -> list[dict[str, Any]]: ...
 
-    def delete_document(self, document_id: str) -> None: ...
+    def delete_document(self, document_id: str) -> bool: ...
 
 
 def _status_row(
@@ -996,16 +996,25 @@ class PostgresStore:
             rows = cur.fetchall()
         return [dict(row) for row in rows]
 
-    def delete_document(self, document_id: str) -> None:
+    def delete_document(self, document_id: str) -> bool:
         self.ensure_schema()
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "delete from document_chunk where document_id = %s", (document_id,)
+                """
+                with deleted_chunks as (
+                    delete from document_chunk where document_id = %s
+                ),
+                deleted_index as (
+                    delete from document_index where document_id = %s
+                    returning document_id
+                )
+                select exists(select 1 from deleted_index)
+                """,
+                (document_id, document_id),
             )
-            cur.execute(
-                "delete from document_index where document_id = %s", (document_id,)
-            )
+            row = cur.fetchone()
         self._invalidate_status(document_id)
+        return bool(row and row[0])
 
 
 class MemoryStore:
@@ -1228,10 +1237,11 @@ class MemoryStore:
         with self._lock:
             return {"mode": "memory", "documents": len(self.statuses)}
 
-    def delete_document(self, document_id: str) -> None:
+    def delete_document(self, document_id: str) -> bool:
         with self._lock:
-            self.statuses.pop(document_id, None)
+            removed = self.statuses.pop(document_id, None)
             self.chunks.pop(document_id, None)
+            return removed is not None
 
 
 _store: Store | None = None
