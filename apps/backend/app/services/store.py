@@ -19,6 +19,8 @@ suite can exercise the same interface without a database.
 from __future__ import annotations
 
 import json
+import logging
+import re
 import threading
 import time
 from collections import defaultdict
@@ -29,7 +31,150 @@ from typing import Any, Protocol
 from langchain_core.documents import Document
 
 from app.config import settings
+from app.services import retrieval
 from app.services.primitives import cosine_similarity, ensure_utc
+
+logger = logging.getLogger(__name__)
+
+# Allow-listed PostgreSQL text search configurations so ``RAG_FTS_CONFIG`` can
+# safely be interpolated into ``to_tsvector`` / ``to_tsquery`` SQL.
+ALLOWED_FTS_CONFIGS = frozenset(
+    {
+        "simple",
+        "english",
+        "danish",
+        "dutch",
+        "finnish",
+        "french",
+        "german",
+        "hungarian",
+        "italian",
+        "norwegian",
+        "portuguese",
+        "romanian",
+        "russian",
+        "spanish",
+        "swedish",
+        "turkish",
+    }
+)
+_PGVECTOR_ITERATIVE_SCAN_MIN_VERSION = (0, 8, 0)
+_VERSION_NUM_RE = re.compile(r"\d+")
+
+
+def _resolve_fts_config(config: str) -> str:
+    cfg = (config or "english").strip().lower()
+    if cfg not in ALLOWED_FTS_CONFIGS:
+        raise ValueError(
+            f"Unsupported RAG_FTS_CONFIG={config!r}. "
+            f"Expected one of: {', '.join(sorted(ALLOWED_FTS_CONFIGS))}."
+        )
+    return cfg
+
+
+def _parse_pgvector_version(version: str | None) -> tuple[int, ...]:
+    if not version:
+        return ()
+    parts = _VERSION_NUM_RE.findall(version)
+    return tuple(int(part) for part in parts[:3])
+
+
+def _supports_iterative_scan_version(version: str | None) -> bool:
+    parsed = _parse_pgvector_version(version)
+    if not parsed:
+        return False
+    padded = (*parsed, 0, 0, 0)[:3]
+    return padded >= _PGVECTOR_ITERATIVE_SCAN_MIN_VERSION
+
+
+def _build_hybrid_sql(fts_config: str) -> str:
+    """Return the single-round-trip CTE SQL for dense + FTS + RRF fusion."""
+    cfg = _resolve_fts_config(fts_config)
+    return f"""
+        with dense_candidates as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   embedding <=> %(vec)s as distance
+            from document_chunk
+            where document_id = %(doc_id)s
+            order by embedding <=> %(vec)s
+            limit %(stream_k)s
+        ),
+        dense as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   row_number() over (order by distance asc, chunk_index asc) as dense_rank
+            from dense_candidates
+        ),
+        fts_strict_candidates as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   ts_rank_cd(search_vector, websearch_to_tsquery('{cfg}', %(query)s)) as rank_score
+            from document_chunk
+            where document_id = %(doc_id)s
+              and search_vector @@ websearch_to_tsquery('{cfg}', %(query)s)
+            order by rank_score desc, chunk_index asc
+            limit %(stream_k)s
+        ),
+        fts_strict as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   row_number() over (order by rank_score desc, chunk_index asc) as fts_rank
+            from fts_strict_candidates
+        ),
+        fts_fallback_candidates as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   ts_rank_cd(
+                       search_vector,
+                       to_tsquery('{cfg}', nullif(%(or_query)s, ''))
+                   ) as rank_score
+            from document_chunk
+            where document_id = %(doc_id)s
+              and not exists (select 1 from fts_strict)
+              and %(or_query)s <> ''
+              and search_vector @@ to_tsquery('{cfg}', nullif(%(or_query)s, ''))
+            order by rank_score desc, chunk_index asc
+            limit %(stream_k)s
+        ),
+        fts_fallback as (
+            select chunk_index, page_number, start_index, source_label, content,
+                   row_number() over (order by rank_score desc, chunk_index asc) as fts_rank
+            from fts_fallback_candidates
+        ),
+        fts as (
+            select * from fts_strict
+            union all
+            select * from fts_fallback
+        ),
+        fused as (
+            select
+                coalesce(d.chunk_index, f.chunk_index) as chunk_index,
+                coalesce(d.page_number, f.page_number) as page_number,
+                coalesce(d.start_index, f.start_index) as start_index,
+                coalesce(d.source_label, f.source_label) as source_label,
+                coalesce(d.content, f.content) as content,
+                d.dense_rank,
+                f.fts_rank,
+                (
+                    coalesce(1.0 / (%(rrf_k)s + d.dense_rank), 0.0)
+                    + coalesce(1.0 / (%(rrf_k)s + f.fts_rank), 0.0)
+                ) as rrf_score
+            from dense d
+            full outer join fts f on d.chunk_index = f.chunk_index
+        ),
+        selected as (
+            select * from fused
+            order by
+                case
+                    when coalesce(fts_rank, 1000000) <= %(reserve_fts)s then 0
+                    else 1
+                end asc,
+                rrf_score desc,
+                coalesce(dense_rank, 1000000) asc,
+                coalesce(fts_rank, 1000000) asc
+            limit %(limit)s
+        )
+        select * from selected
+        order by rrf_score desc,
+                 coalesce(dense_rank, 1000000) asc,
+                 coalesce(fts_rank, 1000000) asc
+    """
 
 STATUS_FIELDS = (
     "document_id",
@@ -95,6 +240,16 @@ class Store(Protocol):
         self, document_id: str, query_embedding: list[float], k: int
     ) -> list[Document]: ...
 
+    def hybrid_search(
+        self,
+        document_id: str,
+        query_text: str,
+        query_embedding: list[float],
+        k: int,
+        *,
+        rrf_k: int = 60,
+    ) -> list[Document]: ...
+
     def count_chunks(self, document_id: str) -> int: ...
 
     def list_chunks(self, document_id: str) -> list[dict[str, Any]]: ...
@@ -140,11 +295,30 @@ def _status_row(
     }
 
 
-def _ensure_pg_schema(conn: Any, embedding_dim: int) -> None:
-    """Create pgvector extension, tables, and idempotent column migrations."""
+def _ensure_pg_schema(
+    conn: Any, embedding_dim: int, fts_config: str = "english"
+) -> bool:
+    """Create pgvector extension, tables, and idempotent column migrations.
+
+    Returns ``True`` when the installed ``pgvector`` extension supports
+    ``hnsw.iterative_scan`` (>= 0.8.0).
+    """
     dim = int(embedding_dim)
+    cfg = _resolve_fts_config(fts_config)
     with conn.cursor() as cur:
         cur.execute("create extension if not exists vector")
+        cur.execute(
+            "select extversion from pg_extension where extname = 'vector'"
+        )
+        version_row = cur.fetchone()
+        ext_version = str(version_row[0]) if version_row and version_row[0] else None
+        supports_iterative = _supports_iterative_scan_version(ext_version)
+        if not supports_iterative:
+            logger.warning(
+                "pgvector version %r does not support hnsw.iterative_scan "
+                "(requires >= 0.8.0); filtered HNSW scans may under-return rows.",
+                ext_version,
+            )
         cur.execute(
             """
             create table if not exists document_index (
@@ -227,14 +401,35 @@ def _ensure_pg_schema(conn: Any, embedding_dim: int) -> None:
                 on document_chunk using hnsw (embedding vector_cosine_ops)
             """
         )
+        cur.execute(
+            f"""
+            alter table document_chunk
+                add column if not exists search_vector tsvector
+                generated always as (to_tsvector('{cfg}', coalesce(content, ''))) stored
+            """
+        )
+        cur.execute(
+            """
+            create index if not exists document_chunk_fts_idx
+                on document_chunk using gin (search_vector)
+            """
+        )
+    return supports_iterative
 
 
 class PostgresStore:
     """pgvector-backed store used in production and by the eval harness."""
 
-    def __init__(self, database_url: str, embedding_dim: int) -> None:
+    def __init__(
+        self,
+        database_url: str,
+        embedding_dim: int,
+        fts_config: str = "english",
+    ) -> None:
         self._url = database_url
         self._embedding_dim = embedding_dim
+        self._fts_config = _resolve_fts_config(fts_config)
+        self._supports_iterative_scan = False
         self._schema_ready = False
         self._lock = threading.Lock()
         self._pool = None
@@ -350,7 +545,9 @@ class PostgresStore:
                 return
             # The extension must exist before pgvector's adapter can register.
             with self._connect(register=False) as conn:
-                _ensure_pg_schema(conn, self._embedding_dim)
+                self._supports_iterative_scan = _ensure_pg_schema(
+                    conn, self._embedding_dim, self._fts_config
+                )
             self._schema_ready = True
 
     # -- status --------------------------------------------------------------
@@ -591,6 +788,8 @@ class PostgresStore:
         from psycopg.rows import dict_row
 
         with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            if self._supports_iterative_scan:
+                cur.execute("set local hnsw.iterative_scan = 'relaxed_order'")
             cur.execute(
                 """
                 select chunk_index, page_number, start_index, source_label, content
@@ -611,6 +810,68 @@ class PostgresStore:
                     "page_number": row["page_number"],
                     "start_index": row["start_index"],
                     "source_label": row["source_label"],
+                },
+            )
+            for row in rows
+        ]
+
+    def hybrid_search(
+        self,
+        document_id: str,
+        query_text: str,
+        query_embedding: list[float],
+        k: int,
+        *,
+        rrf_k: int = 60,
+    ) -> list[Document]:
+        """Run global dense + tsvector FTS fused with RRF in one SQL CTE."""
+        if k <= 0:
+            return []
+        from pgvector import Vector
+
+        self.ensure_schema()
+        from psycopg.rows import dict_row
+
+        stream_k = max(k * 2, 20)
+        reserve_fts = max(k // 4, 1)
+        or_query = retrieval.fts_fallback_query(query_text)
+        sql = _build_hybrid_sql(self._fts_config)
+        params = {
+            "doc_id": document_id,
+            "vec": Vector(query_embedding),
+            "query": query_text,
+            "or_query": or_query,
+            "stream_k": stream_k,
+            "reserve_fts": reserve_fts,
+            "rrf_k": int(rrf_k),
+            "limit": int(k),
+        }
+
+        with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            if self._supports_iterative_scan:
+                cur.execute("set local hnsw.iterative_scan = 'relaxed_order'")
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+        return [
+            Document(
+                page_content=row["content"],
+                metadata={
+                    "document_id": document_id,
+                    "chunk_index": row["chunk_index"],
+                    "page_number": row["page_number"],
+                    "start_index": row["start_index"],
+                    "source_label": row["source_label"],
+                    "dense_rank": (
+                        int(row["dense_rank"])
+                        if row.get("dense_rank") is not None
+                        else None
+                    ),
+                    "fts_rank": (
+                        int(row["fts_rank"])
+                        if row.get("fts_rank") is not None
+                        else None
+                    ),
+                    "rrf_score": float(row.get("rrf_score") or 0.0),
                 },
             )
             for row in rows
@@ -718,6 +979,101 @@ class MemoryStore:
         )
         return [doc for doc, _ in ranked[:k]]
 
+    def hybrid_search(
+        self,
+        document_id: str,
+        query_text: str,
+        query_embedding: list[float],
+        k: int,
+        *,
+        rrf_k: int = 60,
+    ) -> list[Document]:
+        """Mirror global dense + lexical BM25 fusion with RRF for offline tests."""
+        if k <= 0:
+            return []
+        with self._lock:
+            entries = list(self.chunks.get(document_id, []))
+        if not entries:
+            return []
+
+        stream_k = max(k * 2, 20)
+
+        def _chunk_order(item: tuple[int, tuple[Document, list[float]]]) -> int:
+            idx, (doc, _) = item
+            chunk_idx = (doc.metadata or {}).get("chunk_index")
+            return chunk_idx if isinstance(chunk_idx, int) else idx
+
+        indexed = list(enumerate(entries))
+
+        # Dense stream over all document chunks.
+        dense_sorted = sorted(
+            indexed,
+            key=lambda item: (
+                -cosine_similarity(item[1][1], query_embedding),
+                _chunk_order(item),
+            ),
+        )[:stream_k]
+        dense_rank = {
+            item[0]: rank for rank, item in enumerate(dense_sorted, start=1)
+        }
+
+        # Lexical stream over all document chunks (not gated by dense top-k).
+        query_tokens = retrieval.tokenize(query_text)
+        fts_rank: dict[int, int] = {}
+        if query_tokens:
+            corpus = [retrieval.tokenize(doc.page_content) for doc, _ in entries]
+            scores = retrieval.BM25(corpus).scores(query_tokens)
+            lexical_sorted = sorted(
+                (item for item in indexed if scores[item[0]] > 0),
+                key=lambda item: (-scores[item[0]], _chunk_order(item)),
+            )[:stream_k]
+            fts_rank = {
+                item[0]: rank for rank, item in enumerate(lexical_sorted, start=1)
+            }
+
+        fused_ids = set(dense_rank) | set(fts_rank)
+        scored: list[tuple[float, int, int, int]] = []
+        for idx in fused_ids:
+            d_rank = dense_rank.get(idx)
+            f_rank = fts_rank.get(idx)
+            score = (1.0 / (rrf_k + d_rank) if d_rank is not None else 0.0) + (
+                1.0 / (rrf_k + f_rank) if f_rank is not None else 0.0
+            )
+            scored.append(
+                (
+                    score,
+                    d_rank if d_rank is not None else 1_000_000,
+                    f_rank if f_rank is not None else 1_000_000,
+                    idx,
+                )
+            )
+        # Reserve top lexical slots so an exact-identifier hit (dense_rank=None)
+        # cannot be crowded out of the k-item pool by noisy chunks that share a
+        # common word AND rank high in the dense stream. Returned order remains
+        # strictly RRF descending.
+        reserve_fts = max(k // 4, 1)
+        scored.sort(
+            key=lambda row: (
+                0 if row[2] <= reserve_fts else 1,
+                -row[0],
+                row[1],
+                row[2],
+                row[3],
+            )
+        )
+        selected = scored[:k]
+        selected.sort(key=lambda row: (-row[0], row[1], row[2], row[3]))
+
+        results: list[Document] = []
+        for rrf_score, _, _, idx in selected:
+            doc = entries[idx][0]
+            metadata = dict(doc.metadata or {})
+            metadata["dense_rank"] = dense_rank.get(idx)
+            metadata["fts_rank"] = fts_rank.get(idx)
+            metadata["rrf_score"] = rrf_score
+            results.append(Document(page_content=doc.page_content, metadata=metadata))
+        return results
+
     def count_chunks(self, document_id: str) -> int:
         with self._lock:
             return len(self.chunks.get(document_id, []))
@@ -769,7 +1125,9 @@ def get_store() -> Store:
                             "(set BOOKIFY_STORE=memory for an in-process store)."
                         )
                     _store = PostgresStore(
-                        settings.database_url, settings.embedding_dim
+                        settings.database_url,
+                        settings.embedding_dim,
+                        fts_config=settings.fts_config,
                     )
     return _store
 

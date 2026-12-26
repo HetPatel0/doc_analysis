@@ -214,3 +214,38 @@ def test_should_rewrite_needs_history():
     )
     assert qr.useful_history(with_history.history) is True
     assert qr.should_rewrite_query(with_history) is True
+
+
+def test_fts_fallback_query_handles_hyphenated_codes_and_punctuation():
+    query = r.fts_fallback_query("What does ERR-4029 mean in Section 14.2(b)?")
+    assert query == "err | 4029 | mean | section | 14 | 2 | b"
+    assert r.fts_fallback_query("   ???   ") == ""
+    assert r.fts_fallback_query("the and or") == "the | and | or"
+
+
+def test_rerank_respects_sql_dense_rank_metadata():
+    # Pure lexical hit (dense_rank=None) should outrank unrelated dense #1
+    # without masquerading as dense_rank=1.
+    pure_fts = Document(
+        page_content="Error code ERR-4029 indicates a validation failure.",
+        metadata={"page_number": 9, "chunk_index": 40, "dense_rank": None, "fts_rank": 1},
+    )
+    dense_first = Document(
+        page_content="General introduction and overview of the handbook.",
+        metadata={"page_number": 1, "chunk_index": 0, "dense_rank": 1, "fts_rank": None},
+    )
+    ranked = r.rerank_documents([pure_fts, dense_first], "ERR-4029", limit=2)
+    assert ranked[0].metadata["page_number"] == 9
+
+    # When dense ranks are provided explicitly and no lexical terms match,
+    # ordering follows the true dense_rank rather than input list position.
+    second = Document(
+        page_content="alpha",
+        metadata={"page_number": 2, "chunk_index": 1, "dense_rank": 2, "fts_rank": None},
+    )
+    first = Document(
+        page_content="beta",
+        metadata={"page_number": 1, "chunk_index": 0, "dense_rank": 1, "fts_rank": None},
+    )
+    ranked_dense = r.rerank_documents([second, first], "zzzz", limit=2)
+    assert [d.metadata["page_number"] for d in ranked_dense] == [1, 2]

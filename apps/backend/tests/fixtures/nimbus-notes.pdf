@@ -157,16 +157,18 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
 endobj
 20 0 obj
-<< /Length 284 >>
+<< /Length 403 >>
 stream
 BT
 /F1 11 Tf
 72 720 Td
-(Limits. A single note may not exceed 2 MB of text. Each account can create up to 50) Tj
+(Limits. A single note may not exceed 2 MB of text. Exceeding this limit returns error) Tj
 0 -14 Td
-(workspaces. A workspace supports 10,000 notes and 500 tags. Attachments count toward the) Tj
+(code ERR-4029 \(documented in Section 14.2\(b\) of the admin guide\). Each account can) Tj
 0 -14 Td
-(plan storage quota and are capped at 25 MB per file.) Tj
+(create up to 50 workspaces. A workspace supports 10,000 notes and 500 tags. Attachments) Tj
+0 -14 Td
+(count toward the plan storage quota and are capped at 25 MB per file.) Tj
 ET
 endstream
 endobj
@@ -215,11 +217,11 @@ xref
 0000003946 00000 n 
 0000004298 00000 n 
 0000004426 00000 n 
-0000004762 00000 n 
-0000004890 00000 n 
-0000005287 00000 n 
+0000004881 00000 n 
+0000005009 00000 n 
+0000005406 00000 n 
 trailer
 << /Size 24 /Root 1 0 R >>
 startxref
-5415
+5534
 %%EOF

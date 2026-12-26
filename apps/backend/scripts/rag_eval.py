@@ -181,6 +181,7 @@ def setup_case(case: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]
     get_store().delete_document("rag-eval")
 
     upload_path = settings.uploads_dir / f"eval-{source.name}"
+    upload_path.parent.mkdir(parents=True, exist_ok=True)
     upload_path.write_bytes(source.read_bytes())
 
     started = time.perf_counter()
@@ -209,6 +210,8 @@ def setup_case(case: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]
         "ocr_provider": status.ocr_provider,
         "index_seconds": index_seconds,
         "top_k": settings.retrieval_top_k,
+        "hybrid_sql_enabled": settings.hybrid_sql_enabled,
+        "fts_config": settings.fts_config,
     }
 
 
@@ -411,6 +414,8 @@ def run(args: argparse.Namespace) -> int:
         "chunk_size": settings.chunk_size,
         "chunk_overlap": settings.chunk_overlap,
         "top_k": settings.retrieval_top_k,
+        "hybrid_sql_enabled": settings.hybrid_sql_enabled,
+        "fts_config": settings.fts_config,
         **overall,
         "min_hit_rate": args.min_hit_rate,
         "min_keyword_recall": args.min_keyword_recall,

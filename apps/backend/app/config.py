@@ -63,6 +63,10 @@ class Settings:
     # Hybrid retrieval: fuse dense candidates with BM25, then rerank. RRF's
     # rank constant; 60 is the value from the original RRF paper.
     retrieval_rrf_k: int = int(os.getenv("RAG_RETRIEVAL_RRF_K", "60"))
+    # Global SQL hybrid search: Postgres tsvector/GIN + pgvector iterative_scan.
+    # ``fts_config`` is validated against an allow-list before SQL use.
+    fts_config: str = os.getenv("RAG_FTS_CONFIG", "english").lower()
+    hybrid_sql_enabled: bool = _flag("RAG_HYBRID_SQL_ENABLED", "true")
 
     # Vector storage. Postgres + pgvector (Neon) is the production store;
     # "memory" keeps everything in-process for tests and DB-less local runs.
