@@ -66,9 +66,7 @@ def is_transient_upstream_error(exc: BaseException) -> bool:
     if status is not None:
         if status in _NON_RETRYABLE_STATUS_CODES:
             return False
-        if status in _RETRYABLE_STATUS_CODES or 500 <= status < 600:
-            return True
-        return False
+        return status in _RETRYABLE_STATUS_CODES or 500 <= status < 600
 
     return isinstance(
         root,
