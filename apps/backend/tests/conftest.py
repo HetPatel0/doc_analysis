@@ -17,8 +17,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 sys.path.insert(0, str(BACKEND_ROOT / "tests"))
 
 from app.config import settings  # noqa: E402
-from app.services import documents  # noqa: E402
-from app.services import object_storage  # noqa: E402
+from app.services import documents, object_storage  # noqa: E402
 from app.services import store as rag_store  # noqa: E402
 
 

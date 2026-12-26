@@ -220,6 +220,21 @@ quality win: semantic chunking produced three more chunks and slightly slower
 indexing for identical retrieval scores. The default therefore stays
 `recursive`; `semantic` is available for experiments and a harder corpus.
 
+## Global hybrid search (F05, 2026-12-26)
+
+Retrieval now fuses dense vector similarity and full-text lexical search **globally inside Postgres** instead of running BM25 only inside the dense top-32:
+
+- **Schema (`app/services/store.py`):** `document_chunk` gains an idempotent stored generated `search_vector` (`tsvector` using `RAG_FTS_CONFIG`, default `'english'`, allow-listed) and a GIN index (`document_chunk_fts_idx`). Existing chunks are backfilled in place with zero data loss.
+- **Filtered HNSW reliability:** `_ensure_pg_schema()` detects `pgvector` version via `pg_extension.extversion`. On `pgvector >= 0.8.0` (Neon runs `0.8.0` on Postgres `17.12`), both `similarity_search()` and `hybrid_search()` run `SET LOCAL hnsw.iterative_scan = 'relaxed_order'` inside the transaction so `WHERE document_id = %s` does not silently under-return rows as the global HNSW index grows. Older versions skip `SET LOCAL` with a warning.
+- **Single-round-trip SQL CTE (`PostgresStore.hybrid_search`):**
+  1. Dense stream: top `max(2 * k, 20)` chunks by `embedding <=> %(vec)s`.
+  2. Strict lexical stream: top `max(2 * k, 20)` chunks matching `websearch_to_tsquery` ranked by `ts_rank_cd`.
+  3. Fallback lexical stream: runs in the same round-trip only when strict returns zero rows (long natural-language questions, hyphenated codes like `ERR-4029`, or punctuation like `Section 14.2(b)`), using sanitized OR-joined `to_tsquery` tokens from `retrieval.fts_fallback_query()`.
+  4. RRF fusion (`FULL OUTER JOIN`, `RAG_RETRIEVAL_RRF_K`, default `60`). Selection reserves `max(k // 4, 1)` top lexical slots so an exact identifier (`dense_rank=None`) cannot be crowded out of the candidate pool by noisy chunks sharing a common word and high dense similarity; returned order stays strictly RRF descending.
+- **Python rerank (`app/services/retrieval.py`):** `rerank_documents()` still runs on top of the fused pool so `PostgresStore` and `MemoryStore` share identical final ranking semantics, now respecting explicit `dense_rank` metadata (including `None` for pure-lexical hits).
+- **Offline parity & rollback:** `MemoryStore.hybrid_search()` mirrors the dual-stream BM25+cosine RRF fusion over *all* document chunks (with the same reserved lexical slots). Set `RAG_HYBRID_SQL_ENABLED=false` to fall back to dense-only `similarity_search()`.
+- **Golden set:** `nimbus-notes.pdf` p. 9 and `tests/fixtures/golden_qa.json` now include an `error-code` entry (`ERR-4029` / `Section 14.2(b)`).
+
 ## What to measure next
 
 - Add questions against a real-world PDF (scanned one too) before trusting the

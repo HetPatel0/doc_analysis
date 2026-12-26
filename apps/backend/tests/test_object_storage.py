@@ -317,13 +317,12 @@ def test_s3_storage_materialize_cleans_up_temp_file(fake_s3):
     key = storage.put_bytes(DOC_ID, "report.pdf", b"%PDF-1.4\ntemp-test")
 
     captured_path: Path | None = None
-    with pytest.raises(RuntimeError, match="boom"):
-        with storage.materialize(key) as local_path:
-            captured_path = local_path
-            assert local_path.is_file()
-            assert local_path.suffix == ".pdf"
-            assert local_path.read_bytes() == b"%PDF-1.4\ntemp-test"
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError, match="boom"), storage.materialize(key) as local_path:
+        captured_path = local_path
+        assert local_path.is_file()
+        assert local_path.suffix == ".pdf"
+        assert local_path.read_bytes() == b"%PDF-1.4\ntemp-test"
+        raise RuntimeError("boom")
 
     assert captured_path is not None
     assert not captured_path.exists()
@@ -522,7 +521,7 @@ def test_validate_production_config(tmp_path):
         s3_access_key_id="",
         s3_secret_access_key="",
     )
-    with pytest.raises(RuntimeError, match="S3_BUCKET.*S3_ACCESS_KEY_ID"):
+    with pytest.raises(RuntimeError, match=r"S3_BUCKET.*S3_ACCESS_KEY_ID"):
         missing_s3.validate_production_config()
 
     missing_secret = _make_settings(

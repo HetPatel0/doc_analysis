@@ -60,10 +60,11 @@ PAGES: list[str] = [
     "2025 with a rewritten editor and faster sync. Version 4.1 added offline "
     "conflict resolution.",
     # 9
-    "Limits. A single note may not exceed 2 MB of text. Each account can create "
-    "up to 50 workspaces. A workspace supports 10,000 notes and 500 tags. "
-    "Attachments count toward the plan storage quota and are capped at 25 MB per "
-    "file.",
+    "Limits. A single note may not exceed 2 MB of text. Exceeding this limit "
+    "returns error code ERR-4029 (documented in Section 14.2(b) of the admin "
+    "guide). Each account can create up to 50 workspaces. A workspace supports "
+    "10,000 notes and 500 tags. Attachments count toward the plan storage quota "
+    "and are capped at 25 MB per file.",
     # 10
     "Data retention. Deleted notes stay recoverable from the trash for 30 days. "
     "Encrypted backups are retained for 35 days. Users can request a full export "

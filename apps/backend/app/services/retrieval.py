@@ -119,6 +119,26 @@ def query_terms(query: str) -> set[str]:
     return set(tokenize(query))
 
 
+def fts_fallback_query(query: str) -> str:
+    """Build a safe OR-joined ``to_tsquery`` expression from user text.
+
+    Used when Postgres's strict ``websearch_to_tsquery`` returns zero rows
+    (for example long natural-language questions or hyphenated identifiers
+    such as ``ERR-4029`` / ``Section 14.2(b)``). Every emitted token matches
+    ``[a-z0-9]+``, so it cannot break tsquery syntax.
+    """
+    raw_tokens = TOKEN_RE.findall(query.lower())
+    filtered = [tok for tok in raw_tokens if tok not in STOPWORDS]
+    tokens = filtered if filtered else raw_tokens
+    seen: set[str] = set()
+    unique: list[str] = []
+    for tok in tokens:
+        if tok not in seen:
+            seen.add(tok)
+            unique.append(tok)
+    return " | ".join(unique)
+
+
 class BM25:
     """Okapi BM25 over the fetched candidate set.
 
@@ -235,6 +255,10 @@ def rerank_documents(
     lexical_scores = BM25(corpus).scores(query_tokens)
 
     # Step 3: RRF over dense order + BM25 order (only positive BM25 scores).
+    # When a store returns SQL-fused candidates it attaches ``dense_rank``
+    # (1-based int, or ``None`` for a pure lexical hit outside the dense pool).
+    # Fall back to list position when the metadata key is absent so legacy
+    # ``similarity_search()`` callers and unit tests keep identical behaviour.
     lexical_order = sorted(
         (index for index, score in enumerate(lexical_scores) if score > 0),
         key=lambda index: (-lexical_scores[index], index),
@@ -244,9 +268,16 @@ def rerank_documents(
     }
     total = len(candidates)
     fused: list[tuple[float, int]] = []
+    dense_ranks: list[int | None] = []
     for index in range(total):
-        dense_rank = index + 1
-        score = 1.0 / (rrf_k + dense_rank)
+        metadata = candidates[index].metadata or {}
+        if "dense_rank" in metadata:
+            raw_rank = metadata["dense_rank"]
+            dense_rank = raw_rank if isinstance(raw_rank, int) and raw_rank > 0 else None
+        else:
+            dense_rank = index + 1
+        dense_ranks.append(dense_rank)
+        score = 1.0 / (rrf_k + dense_rank) if dense_rank is not None else 0.0
         if index in lexical_rank:
             score += 1.0 / (rrf_k + lexical_rank[index])
         fused.append((score, index))
@@ -264,7 +295,8 @@ def rerank_documents(
             else 0.0
         )
         normalised_lexical = lexical_scores[index] / max_lexical if max_lexical else 0.0
-        dense_prior = 1.0 / (index + 1)
+        dense_rank = dense_ranks[index]
+        dense_prior = 1.0 / dense_rank if dense_rank is not None else 0.0
         score = (
             0.45 * normalised_lexical
             + 0.25 * (fused_score / max_fused)

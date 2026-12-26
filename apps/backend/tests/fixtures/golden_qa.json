@@ -72,6 +72,12 @@
       "expected_page": 7
     },
     {
+      "id": "error-code",
+      "question": "What does error code ERR-4029 mean and which admin guide section documents it?",
+      "expected_keywords": ["2 MB", "Section 14.2(b)"],
+      "expected_page": 9
+    },
+    {
       "id": "trash-retention",
       "question": "How long are deleted notes recoverable from the trash?",
       "expected_keywords": ["30 days"],

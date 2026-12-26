@@ -81,9 +81,18 @@ def retrieve_with_query(
     embed_seconds = time.perf_counter() - step
 
     step = time.perf_counter()
-    retrieved_docs = active_store.similarity_search(
-        request.document_id, query_embedding, candidate_k
-    )
+    if settings.hybrid_sql_enabled:
+        retrieved_docs = active_store.hybrid_search(
+            request.document_id,
+            retrieval_query,
+            query_embedding,
+            candidate_k,
+            rrf_k=settings.retrieval_rrf_k,
+        )
+    else:
+        retrieved_docs = active_store.similarity_search(
+            request.document_id, query_embedding, candidate_k
+        )
     search_seconds = time.perf_counter() - step
 
     docs = retrieval.rerank_documents(
@@ -93,8 +102,9 @@ def retrieve_with_query(
         rrf_k=settings.retrieval_rrf_k,
     )
     logger.info(
-        "chat %s retrieval rewrite=%.3fs embed=%.3fs search=%.3fs candidates=%d",
+        "chat %s retrieval hybrid=%s rewrite=%.3fs embed=%.3fs search=%.3fs candidates=%d",
         request.document_id,
+        settings.hybrid_sql_enabled,
         rewrite_seconds,
         embed_seconds,
         search_seconds,

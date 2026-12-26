@@ -63,7 +63,29 @@ def test_retrieve_reranks_and_builds_citations(fake_store, monkeypatch):
     ]
 
 
-def test_retrieve_fetches_a_similarity_candidate_pool(fake_store, monkeypatch):
+def test_retrieve_fetches_hybrid_candidate_pool(fake_store, monkeypatch):
+    calls: dict = {}
+    original = fake_store.hybrid_search
+
+    def spy(document_id, query_text, query_embedding, k, *, rrf_k=60):
+        calls["k"] = k
+        calls["query_text"] = query_text
+        calls["rrf_k"] = rrf_k
+        return original(document_id, query_text, query_embedding, k, rrf_k=rrf_k)
+
+    monkeypatch.setattr(fake_store, "hybrid_search", spy)
+    monkeypatch.setattr(chat_service.settings, "hybrid_sql_enabled", True)
+    monkeypatch.setattr(chat_service.settings, "retrieval_fetch_k", 7)
+
+    chat_service.retrieve(ChatRequest(document_id="doc", message="hello there"))
+
+    assert calls["k"] >= 20
+    assert "hello there" in calls["query_text"]
+
+
+def test_retrieve_falls_back_to_similarity_search_when_hybrid_disabled(
+    fake_store, monkeypatch
+):
     calls: dict = {}
     original = fake_store.similarity_search
 
@@ -72,11 +94,40 @@ def test_retrieve_fetches_a_similarity_candidate_pool(fake_store, monkeypatch):
         return original(document_id, query_embedding, k)
 
     monkeypatch.setattr(fake_store, "similarity_search", spy)
+    monkeypatch.setattr(chat_service.settings, "hybrid_sql_enabled", False)
     monkeypatch.setattr(chat_service.settings, "retrieval_fetch_k", 7)
 
     chat_service.retrieve(ChatRequest(document_id="doc", message="hello there"))
 
     assert calls["k"] >= 20
+
+
+def test_retrieve_finds_exact_code_outside_dense_top_32(fake_store, monkeypatch):
+    docs = [
+        Document(
+            page_content=f"General policy overview paragraph {i}.",
+            metadata={"page_number": 1, "chunk_index": i},
+        )
+        for i in range(40)
+    ]
+    docs.append(
+        Document(
+            page_content="Error code ERR-4029 means the uploaded note exceeded 2 MB.",
+            metadata={"page_number": 9, "chunk_index": 40},
+        )
+    )
+    vectors = [[1.0, 0.0] for _ in range(40)] + [[0.0, 1.0]]
+    fake_store.replace_chunks("doc", docs, vectors)
+    monkeypatch.setattr(chat_service.settings, "hybrid_sql_enabled", True)
+    monkeypatch.setattr(chat_service.settings, "retrieval_top_k", 3)
+
+    found, citations = chat_service.retrieve(
+        ChatRequest(document_id="doc", message="What does ERR-4029 mean?")
+    )
+
+    assert any("ERR-4029" in doc.page_content for doc in found)
+    assert found[0].metadata["page_number"] == 9
+    assert citations[0]["page"] == 9
 
 
 def test_prepare_chat_builds_prompt_with_history(fake_store, monkeypatch):
