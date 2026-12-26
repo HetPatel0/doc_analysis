@@ -25,9 +25,19 @@ export type BackendStatusResponse = {
   chunks_indexed?: number | null;
   error?: string | null;
   summary?: string | null;
-  key_points?: string[];
-  action_items?: string[];
-  quiz?: Array<{ question: string; answer: string }>;
+  key_points?: Array<
+    string | { text: string; page?: number | null; chunk?: number | null }
+  >;
+  action_items?: Array<
+    string | { text: string; page?: number | null; chunk?: number | null }
+  >;
+  quiz?: Array<{
+    question: string;
+    answer: string;
+    page?: number | null;
+    chunk?: number | null;
+  }>;
+  insights_coverage?: number | null;
   insights_status?: "pending" | "ready" | "unavailable";
   stalled?: boolean;
   detail?: string;
@@ -73,6 +83,9 @@ export interface BackendClient {
   getDocumentStatus(documentId: string): Promise<BackendStatusResponse>;
   getDocumentChunks(documentId: string): Promise<BackendChunk[]>;
   retryDocument(documentId: string): Promise<void>;
+  regenerateDocumentInsights(
+    documentId: string
+  ): Promise<BackendStatusResponse>;
   deleteDocument(documentId: string): Promise<void>;
   fetchDocumentFile(
     documentId: string,
@@ -210,6 +223,20 @@ export function createBackendClient(
         { method: "POST", cache: "no-store" },
         "Could not retry indexing."
       );
+    },
+
+    async regenerateDocumentInsights(
+      documentId: string
+    ): Promise<BackendStatusResponse> {
+      const result = await requestJson<BackendStatusResponse>(
+        `/documents/${documentId}/insights/regenerate`,
+        { method: "POST", cache: "no-store" },
+        "Could not regenerate insights."
+      );
+      if (!result.status) {
+        throw new UpstreamError("Could not regenerate insights.", 502);
+      }
+      return result;
     },
 
     async deleteDocument(documentId: string): Promise<void> {

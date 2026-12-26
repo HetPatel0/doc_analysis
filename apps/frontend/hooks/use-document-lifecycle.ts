@@ -58,6 +58,8 @@ export function useDocumentLifecycle({
   const [retryingDocumentId, setRetryingDocumentId] = useState<string | null>(
     null
   );
+  const [regeneratingInsightsDocumentId, setRegeneratingInsightsDocumentId] =
+    useState<string | null>(null);
   const isPreparing = uploadPhase !== "idle";
   const detailsFetchedRef = useRef<string | null>(null);
   const activeDocumentId = document?.documentId ?? null;
@@ -353,14 +355,59 @@ export function useDocumentLifecycle({
     setDocument,
   ]);
 
+  const regenerateInsights = useCallback(async () => {
+    const documentId = document?.documentId;
+    if (!documentId || document?.status !== "ready") {
+      return;
+    }
+    if (regeneratingInsightsDocumentId === documentId) {
+      return;
+    }
+
+    setRegeneratingInsightsDocumentId(documentId);
+    detailsFetchedRef.current = null;
+
+    try {
+      const response = await fetch(
+        `/api/documents/${documentId}/insights/regenerate`,
+        { method: "POST" }
+      );
+      const result =
+        ((await response.json()) as DocumentSummary & ErrorResponse) ?? {};
+
+      if (!response.ok || !result.documentId) {
+        throw new Error(result.detail ?? "Could not regenerate insights.");
+      }
+
+      if (!isDocumentDeleted?.(documentId)) {
+        setDocument({ ...result, insightsStatus: result.insightsStatus ?? "pending" });
+      }
+    } catch (error) {
+      onStatusMessage(toErrorMessage(error, "Could not regenerate insights."));
+    } finally {
+      setRegeneratingInsightsDocumentId((current) =>
+        current === documentId ? null : current
+      );
+    }
+  }, [
+    document?.documentId,
+    document?.status,
+    isDocumentDeleted,
+    onStatusMessage,
+    regeneratingInsightsDocumentId,
+    setDocument,
+  ]);
+
   return {
     isPreparing,
     uploadPhase,
     uploadingFileName,
     uploadProgress,
     retryingDocumentId,
+    regeneratingInsightsDocumentId,
     uploadFile,
     importUrl,
     retryDocument,
+    regenerateInsights,
   };
 }

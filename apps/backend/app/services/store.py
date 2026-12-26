@@ -237,6 +237,7 @@ STATUS_FIELDS = (
     "key_points",
     "action_items",
     "quiz",
+    "insights_coverage",
     "ocr_used",
     "ocr_provider",
     "insights_status",
@@ -259,9 +260,10 @@ class Store(Protocol):
         chunks_indexed: int | None = None,
         error: str | None = None,
         summary: str | None = None,
-        key_points: list[str] | None = None,
-        action_items: list[str] | None = None,
-        quiz: list[dict[str, str]] | None = None,
+        key_points: list[Any] | None = None,
+        action_items: list[Any] | None = None,
+        quiz: list[dict[str, Any]] | None = None,
+        insights_coverage: float | None = None,
         ocr_used: bool = False,
         ocr_provider: str | None = None,
         insights_status: str = "pending",
@@ -307,6 +309,8 @@ class Store(Protocol):
 
     def list_chunks(self, document_id: str) -> list[dict[str, Any]]: ...
 
+    def list_chunk_documents(self, document_id: str) -> list[Document]: ...
+
     def delete_document(self, document_id: str) -> bool: ...
 
 
@@ -320,9 +324,10 @@ def _status_row(
     chunks_indexed: int | None = None,
     error: str | None = None,
     summary: str | None = None,
-    key_points: list[str] | None = None,
-    action_items: list[str] | None = None,
-    quiz: list[dict[str, str]] | None = None,
+    key_points: list[Any] | None = None,
+    action_items: list[Any] | None = None,
+    quiz: list[dict[str, Any]] | None = None,
+    insights_coverage: float | None = None,
     ocr_used: bool = False,
     ocr_provider: str | None = None,
     insights_status: str = "pending",
@@ -340,6 +345,7 @@ def _status_row(
         "key_points": key_points or [],
         "action_items": action_items or [],
         "quiz": quiz or [],
+        "insights_coverage": insights_coverage,
         "ocr_used": ocr_used,
         "ocr_provider": ocr_provider,
         "insights_status": insights_status,
@@ -386,6 +392,7 @@ def _ensure_pg_schema(
                 key_points jsonb not null default '[]'::jsonb,
                 action_items jsonb not null default '[]'::jsonb,
                 quiz jsonb not null default '[]'::jsonb,
+                insights_coverage double precision,
                 ocr_used boolean not null default false,
                 ocr_provider text,
                 insights_status text not null default 'pending',
@@ -419,6 +426,13 @@ def _ensure_pg_schema(
             alter table document_index
                 add column if not exists index_attempts
                 integer not null default 0
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists insights_coverage
+                double precision
             """
         )
         cur.execute(
@@ -616,9 +630,10 @@ class PostgresStore:
         chunks_indexed: int | None = None,
         error: str | None = None,
         summary: str | None = None,
-        key_points: list[str] | None = None,
-        action_items: list[str] | None = None,
-        quiz: list[dict[str, str]] | None = None,
+        key_points: list[Any] | None = None,
+        action_items: list[Any] | None = None,
+        quiz: list[dict[str, Any]] | None = None,
+        insights_coverage: float | None = None,
         ocr_used: bool = False,
         ocr_provider: str | None = None,
         insights_status: str = "pending",
@@ -637,6 +652,7 @@ class PostgresStore:
             key_points=key_points,
             action_items=action_items,
             quiz=quiz,
+            insights_coverage=insights_coverage,
             ocr_used=ocr_used,
             ocr_provider=ocr_provider,
             insights_status=insights_status,
@@ -650,10 +666,11 @@ class PostgresStore:
                 insert into document_index (
                     document_id, file_name, source_kind, mime_type, status,
                     chunks_indexed, error, summary, key_points, action_items, quiz,
-                    ocr_used, ocr_provider, insights_status, index_attempts, updated_at
+                    insights_coverage, ocr_used, ocr_provider, insights_status,
+                    index_attempts, updated_at
                 ) values (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb,
-                    %s, %s, %s, coalesce(%s, 0), now()
+                    %s, %s, %s, %s, coalesce(%s, 0), now()
                 )
                 on conflict (document_id) do update set
                     file_name = excluded.file_name,
@@ -666,6 +683,7 @@ class PostgresStore:
                     key_points = excluded.key_points,
                     action_items = excluded.action_items,
                     quiz = excluded.quiz,
+                    insights_coverage = excluded.insights_coverage,
                     ocr_used = excluded.ocr_used,
                     ocr_provider = excluded.ocr_provider,
                     insights_status = excluded.insights_status,
@@ -673,8 +691,8 @@ class PostgresStore:
                     updated_at = now()
                 returning document_id, file_name, source_kind, mime_type, status,
                           chunks_indexed, error, summary, key_points, action_items,
-                          quiz, ocr_used, ocr_provider, insights_status,
-                          index_attempts, updated_at
+                          quiz, insights_coverage, ocr_used, ocr_provider,
+                          insights_status, index_attempts, updated_at
                 """,
                 (
                     document_id,
@@ -688,6 +706,7 @@ class PostgresStore:
                     json.dumps(row["key_points"]),
                     json.dumps(row["action_items"]),
                     json.dumps(row["quiz"]),
+                    row["insights_coverage"],
                     row["ocr_used"],
                     row["ocr_provider"],
                     row["insights_status"],
@@ -715,7 +734,8 @@ class PostgresStore:
                 """
                 select document_id, file_name, source_kind, mime_type, status,
                        chunks_indexed, error, summary, key_points, action_items,
-                       quiz, ocr_used, ocr_provider, insights_status, index_attempts, updated_at
+                       quiz, insights_coverage, ocr_used, ocr_provider,
+                       insights_status, index_attempts, updated_at
                 from document_index where document_id = %s
                 """,
                 (document_id,),
@@ -736,7 +756,8 @@ class PostgresStore:
                 """
                 select document_id, file_name, source_kind, mime_type, status,
                        chunks_indexed, error, summary, key_points, action_items,
-                       quiz, ocr_used, ocr_provider, insights_status, index_attempts, updated_at
+                       quiz, insights_coverage, ocr_used, ocr_provider,
+                       insights_status, index_attempts, updated_at
                 from document_index
                 where status in ('queued', 'indexing') and updated_at < %s
                 order by updated_at asc
@@ -996,6 +1017,35 @@ class PostgresStore:
             rows = cur.fetchall()
         return [dict(row) for row in rows]
 
+    def list_chunk_documents(self, document_id: str) -> list[Document]:
+        self.ensure_schema()
+        from psycopg.rows import dict_row
+
+        with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                select content, chunk_index, page_number, start_index, source_label
+                from document_chunk
+                where document_id = %s
+                order by chunk_index
+                """,
+                (document_id,),
+            )
+            rows = cur.fetchall()
+        return [
+            Document(
+                page_content=row["content"],
+                metadata={
+                    "document_id": document_id,
+                    "chunk_index": row["chunk_index"],
+                    "page_number": row["page_number"],
+                    "start_index": row["start_index"],
+                    "source_label": row["source_label"],
+                },
+            )
+            for row in rows
+        ]
+
     def delete_document(self, document_id: str) -> bool:
         self.ensure_schema()
         with self._connect() as conn, conn.cursor() as cur:
@@ -1228,6 +1278,17 @@ class MemoryStore:
                 "source_label": doc.metadata.get("source_label", "document"),
             }
             for index, (doc, _) in enumerate(entries)
+        ]
+
+    def list_chunk_documents(self, document_id: str) -> list[Document]:
+        with self._lock:
+            entries = sorted(
+                self.chunks.get(document_id, []),
+                key=lambda item: item[0].metadata.get("chunk_index", 0),
+            )
+        return [
+            Document(page_content=doc.page_content, metadata=dict(doc.metadata or {}))
+            for doc, _ in entries
         ]
 
     def ping(self) -> None:

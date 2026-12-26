@@ -7,11 +7,12 @@ type MockDoc = {
   chunksIndexed: number;
   sourceKind: "pdf" | "docx" | "txt" | "md" | "url";
   mimeType: string;
-  insightsStatus: "pending" | "ready" | "failed";
+  insightsStatus: "pending" | "ready" | "unavailable" | "failed";
+  insightsCoverage?: number | null;
   summary?: string;
-  keyPoints?: string[];
-  actionItems?: string[];
-  quiz?: Array<{ question: string; answer: string }>;
+  keyPoints?: Array<string | { text: string; page?: number | null; chunk?: number | null }>;
+  actionItems?: Array<string | { text: string; page?: number | null; chunk?: number | null }>;
+  quiz?: Array<{ question: string; answer: string; page?: number | null; chunk?: number | null }>;
 };
 
 type MockMessage = {
@@ -732,5 +733,99 @@ test.describe("Bookify workspace", () => {
     await selectChunkTwo();
     await expect(toolbar).toBeVisible();
     await expect(toolbar).toHaveClass(/inset-x-3/);
+  });
+
+  test("Insights tab renders coverage badge, cited chips jump to viewer, and Regenerate refreshes without re-uploading", async ({
+    page,
+  }) => {
+    const state = createInitialState();
+    const doc: MockDoc = {
+      documentId: "doc-insights-e2e",
+      fileName: "architecture-report.txt",
+      status: "ready",
+      chunksIndexed: 2,
+      sourceKind: "txt",
+      mimeType: "text/plain",
+      insightsStatus: "ready",
+      insightsCoverage: 1.0,
+      summary: "Summary spanning intro and conclusion.",
+      keyPoints: [
+        { text: "Section two defines the retry backoff.", page: null, chunk: 2 },
+        "Legacy plain-string takeaway still renders.",
+      ],
+      actionItems: [
+        { text: "Verify chunk 2 bounds.", page: null, chunk: 2 },
+      ],
+      quiz: [
+        {
+          question: "Which section covers retries?",
+          answer: "Section two.",
+          page: null,
+          chunk: 2,
+        },
+      ],
+    };
+    state.documents = [doc];
+    state.activeDocumentId = doc.documentId;
+    state.messages[doc.documentId] = [];
+
+    await installApiMocks(page, state);
+
+    let regenerateCalls = 0;
+    await page.route(
+      `**/api/documents/${doc.documentId}/insights/regenerate`,
+      async (route) => {
+        regenerateCalls += 1;
+        const refreshed: MockDoc = {
+          ...doc,
+          insightsStatus: "ready",
+          insightsCoverage: 0.85,
+          summary: "Regenerated summary across sections.",
+          keyPoints: [
+            { text: "Updated cited finding.", page: null, chunk: 2 },
+          ],
+          actionItems: [],
+          quiz: [],
+        };
+        state.documents = [refreshed];
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(refreshed),
+        });
+      }
+    );
+
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Insights" }).click();
+
+    await expect(page.locator("[data-insights-coverage]")).toHaveText(
+      "100% OF DOCUMENT"
+    );
+    await expect(
+      page.getByText("Legacy plain-string takeaway still renders.")
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Copy Markdown" })
+    ).toBeVisible();
+
+    // Clicking a citation chip switches back to the document tab and highlights chunk 2.
+    await page.getByRole("button", { name: "chunk 2" }).first().click();
+    await expect(page.getByRole("tab", { name: "TXT" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await expect(page.locator('[data-chunk="2"]')).toBeVisible();
+
+    // Regenerate retries insights without re-uploading.
+    await page.getByRole("tab", { name: "Insights" }).click();
+    await page.getByRole("button", { name: "Regenerate insights" }).click();
+    await expect.poll(() => regenerateCalls).toBe(1);
+    await expect(
+      page.getByText("Regenerated summary across sections.")
+    ).toBeVisible();
+    await expect(page.locator("[data-insights-coverage]")).toHaveText(
+      "COVERED 85%"
+    );
   });
 });

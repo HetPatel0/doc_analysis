@@ -541,6 +541,10 @@ export async function syncDocumentStatus(
     keyPoints: result.key_points ?? [],
     actionItems: result.action_items ?? [],
     quiz: result.quiz ?? [],
+    insightsCoverage:
+      typeof result.insights_coverage === "number"
+        ? result.insights_coverage
+        : null,
     error: result.error ?? null,
     insightsStatus: result.insights_status,
     stalled: Boolean(result.stalled),
@@ -577,6 +581,39 @@ export async function retryDocumentForActor(
   hydratedStatusCache.delete(documentId);
   await client.retryDocument(documentId);
   return syncDocumentStatus(actor, documentId, client, existing);
+}
+
+export async function regenerateDocumentInsightsForActor(
+  actor: ActorContext,
+  documentId: string,
+  client: BackendClient = backendClient
+): Promise<DocumentSummary> {
+  const existing = await assertDocumentOwnership(actor, documentId);
+  hydratedStatusCache.delete(documentId);
+  const result = await client.regenerateDocumentInsights(documentId);
+  const summary: DocumentSummary = {
+    ...withBackendSource(
+      toDocumentSummary(existing)!,
+      result.source_kind,
+      result.mime_type
+    ),
+    status: result.status,
+    fileName: result.file_name,
+    chunksIndexed: result.chunks_indexed ?? existing.chunksIndexed,
+    summary: result.summary ?? null,
+    keyPoints: result.key_points ?? [],
+    actionItems: result.action_items ?? [],
+    quiz: result.quiz ?? [],
+    insightsCoverage:
+      typeof result.insights_coverage === "number"
+        ? result.insights_coverage
+        : null,
+    error: result.error ?? null,
+    insightsStatus: result.insights_status ?? "pending",
+    stalled: Boolean(result.stalled),
+  };
+  setCachedHydratedStatus(summary);
+  return summary;
 }
 
 export async function getDocumentFileForActor(

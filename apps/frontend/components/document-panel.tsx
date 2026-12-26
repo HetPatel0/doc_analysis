@@ -10,6 +10,7 @@ import {
   SOURCE_KIND_LABEL,
   isPdfDocument,
   sourceKindOf,
+  type Citation,
   type DocumentSummary,
 } from "@/lib/workspace-types";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,9 @@ type DocumentPanelProps = {
   onDelete?: () => void;
   isRetrying?: boolean;
   onRetry?: () => void;
+  isRegeneratingInsights?: boolean;
+  onRegenerateInsights?: () => void;
+  onCitationClick?: (citation: Citation) => void;
   aiDisabledReason?: string | null;
   onExplainSelection?: (selection: PassageSelection) => void;
   onAskSelection?: (selection: PassageSelection) => void;
@@ -104,6 +108,9 @@ export function DocumentPanel({
   onDelete,
   isRetrying = false,
   onRetry,
+  isRegeneratingInsights = false,
+  onRegenerateInsights,
+  onCitationClick,
   aiDisabledReason = null,
   onExplainSelection,
   onAskSelection,
@@ -332,7 +339,12 @@ export function DocumentPanel({
             tab === "insights" ? "flex" : "hidden"
           )}
         >
-          <DocumentInsights document={document} />
+          <DocumentInsights
+            document={document}
+            onCitationClick={onCitationClick}
+            onRegenerate={onRegenerateInsights}
+            isRegenerating={isRegeneratingInsights}
+          />
         </div>
       </div>
     </div>

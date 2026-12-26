@@ -23,7 +23,9 @@
 - **Impact:** Users cannot select/copy text from PDFs, press `Ctrl+F` to search inside a PDF, click internal TOC/hyperlink annotations, select a passage to ask Bookify about it, or see visual passage highlighting when clicking a citation chip.
 - **Fix:** Enable both layers + pdfjs styles, add in-PDF search & optional continuous scroll, and match clicked citation snippets in the text layer (`F01`, `F03`).
 
-### 2. Insights silently ignore everything past the first 12,000 characters (HIGH)
+### 2. Insights silently ignore everything past the first 12,000 characters (HIGH) — resolved
+- **Where:** `apps/backend/app/services/insights.py`
+- **Status:** Fixed in `F07` (hierarchical map-reduce across the full document with strided window coverage, clickable `[p. X]` / `[chunk Y]` chips, Copy Markdown, and `POST /documents/{document_id}/insights/regenerate`).
 - **Where:** `apps/backend/app/services/insights.py:17-18, 49-68`
 - **Finding:** `MAX_CHUNKS = 12` and `MAX_SOURCE_CHARS = 12_000` truncate the document to roughly the opening 5–8 pages before generating `summary`, `key_points`, `action_items`, and `quiz`. No warning is shown to the user.
 - **Impact:** On textbooks, theses, or long contracts, chapters 2–N disappear entirely from the Insights tab.

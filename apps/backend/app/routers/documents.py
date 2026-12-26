@@ -103,6 +103,20 @@ def retry_document(
     return {"document_id": document_id, "status": "queued"}
 
 
+@router.post(
+    "/documents/{document_id}/insights/regenerate",
+    response_model=DocumentStatusResponse,
+    dependencies=[Depends(require_backend_auth)],
+)
+def regenerate_document_insights(
+    document_id: str, background_tasks: BackgroundTasks
+) -> DocumentStatusResponse:
+    """Regenerate whole-document insights from stored chunks."""
+    status = documents.queue_insights_regeneration(document_id)
+    background_tasks.add_task(documents.regenerate_insights, document_id)
+    return status
+
+
 @router.get(
     "/documents/{document_id}",
     response_model=DocumentStatusResponse,
