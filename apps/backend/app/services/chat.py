@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -166,6 +167,58 @@ def retrieve_with_query(
     )
 
 
+REFUSAL_SENTENCE = "I could not find the answer in the document."
+MAX_FOLLOWUPS = 3
+
+
+def is_refusal(text: str) -> bool:
+    """Return True when the assistant refused to answer from the document."""
+    return REFUSAL_SENTENCE.lower() in (text or "").lower()
+
+
+def _parse_followups(raw: str, limit: int = MAX_FOLLOWUPS) -> list[str]:
+    questions: list[str] = []
+    seen: set[str] = set()
+    for line in (raw or "").splitlines():
+        cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+        cleaned = cleaned.strip("\"'“”").strip()[:160]
+        if not cleaned or len(cleaned) < 5:
+            continue
+        key = cleaned.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        questions.append(cleaned)
+        if len(questions) >= limit:
+            break
+    return questions
+
+
+def generate_followups(
+    question: str,
+    answer: str,
+    context: str,
+    *,
+    llm: Any | None = None,
+) -> list[str]:
+    """Best-effort generation of 2-3 short follow-up questions after a reply."""
+    if not settings.followups_enabled or not answer.strip() or is_refusal(answer):
+        return []
+
+    model = llm or deps.get_llm()
+    prompt = deps.get_followups_prompt().invoke(
+        {
+            "question": question[:400],
+            "answer": answer[:1200],
+            "context": context[:2000],
+        }
+    )
+    response = model.invoke(prompt)
+    content = getattr(response, "content", response)
+    raw = content if isinstance(content, str) else str(content)
+    return _parse_followups(raw)
+
+
 def prepare_chat(
     request: ChatRequest,
     *,
@@ -184,7 +237,7 @@ def prepare_chat(
         raise
 
     context, sources = formatting.format_context(docs)
-    final_prompt = deps.get_prompt().invoke(
+    final_prompt = deps.get_prompt(request.mode).invoke(
         {
             "context": context,
             "history": formatting.format_history(request.history),
@@ -231,6 +284,9 @@ def stream_chat(
     final_prompt, sources, citations = prepare_chat(
         request, store=store, embedding_model=embedding_model
     )
+    context_excerpt = "\n".join(
+        str(c["snippet"]) for c in citations if isinstance(c, dict) and c.get("snippet")
+    )
     model = llm or deps.get_llm()
 
     def generate() -> Iterator[tuple[str, dict[str, Any]]]:
@@ -253,5 +309,19 @@ def stream_chat(
         if len(footer_text) > len(full_text):
             yield ("token", {"token": footer_text[len(full_text) :]})
         yield ("done", {})
+
+        if settings.followups_enabled and full_text.strip() and not is_refusal(full_text):
+            try:
+                questions = generate_followups(
+                    request.message, full_text, context_excerpt, llm=model
+                )
+                if questions:
+                    yield ("followups", {"questions": questions})
+            except Exception as exc:
+                logger.debug(
+                    "follow-up generation failed for %s: %s",
+                    request.document_id,
+                    exc,
+                )
 
     return generate()

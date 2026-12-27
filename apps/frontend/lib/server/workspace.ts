@@ -35,6 +35,7 @@ import {
   GUEST_CHAT_LIMIT,
   GUEST_UPLOAD_LIMIT,
   normalizeSourceKind,
+  type AnswerMode,
   type DocumentSummary,
   type UploadDocumentResponse,
   type WorkspaceState,
@@ -424,6 +425,7 @@ export async function streamChatForActor(
   documentId: string,
   message: string,
   history: ChatHistoryTurn[] = [],
+  mode: AnswerMode = "balanced",
   client: BackendClient = backendClient
 ): Promise<ReadableStream<Uint8Array>> {
   const trimmedMessage = message.trim();
@@ -446,7 +448,8 @@ export async function streamChatForActor(
   const backendStream = await client.openChatStream(
     documentId,
     trimmedMessage,
-    history
+    history,
+    mode
   );
 
   await Promise.all([
@@ -541,6 +544,12 @@ export async function syncDocumentStatus(
     keyPoints: result.key_points ?? [],
     actionItems: result.action_items ?? [],
     quiz: result.quiz ?? [],
+    suggestedQuestions: Array.isArray(result.suggested_questions)
+      ? result.suggested_questions.filter(
+          (item): item is string =>
+            typeof item === "string" && item.trim().length > 0
+        )
+      : [],
     insightsCoverage:
       typeof result.insights_coverage === "number"
         ? result.insights_coverage
@@ -604,6 +613,12 @@ export async function regenerateDocumentInsightsForActor(
     keyPoints: result.key_points ?? [],
     actionItems: result.action_items ?? [],
     quiz: result.quiz ?? [],
+    suggestedQuestions: Array.isArray(result.suggested_questions)
+      ? result.suggested_questions.filter(
+          (item): item is string =>
+            typeof item === "string" && item.trim().length > 0
+        )
+      : [],
     insightsCoverage:
       typeof result.insights_coverage === "number"
         ? result.insights_coverage

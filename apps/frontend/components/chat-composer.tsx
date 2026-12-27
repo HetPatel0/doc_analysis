@@ -8,7 +8,11 @@ import {
   type PassageSelection,
 } from "@/components/selection-toolbar";
 import { Textarea } from "@/components/ui/textarea";
-import type { DocumentSummary } from "@/lib/workspace-types";
+import {
+  ANSWER_MODES,
+  type AnswerMode,
+  type DocumentSummary,
+} from "@/lib/workspace-types";
 
 const STARTER_PROMPTS = [
   "Summarize this document",
@@ -34,6 +38,9 @@ type ChatComposerProps = {
   limitReached: boolean;
   isAuthenticated: boolean;
   showStarters: boolean;
+  suggestedQuestions?: string[];
+  mode?: AnswerMode;
+  onModeChange?: (mode: AnswerMode) => void;
   quotedPassage?: PassageSelection | null;
   onClearQuotedPassage?: () => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -62,10 +69,17 @@ export function ChatComposer({
   limitReached,
   isAuthenticated,
   showStarters,
+  suggestedQuestions,
+  mode = "balanced",
+  onModeChange,
   quotedPassage = null,
   onClearQuotedPassage,
   textareaRef,
 }: ChatComposerProps) {
+  const starterPrompts =
+    suggestedQuestions && suggestedQuestions.length > 0
+      ? suggestedQuestions
+      : STARTER_PROMPTS;
   const quoteCoord = quotedPassage
     ? formatSelectionCoordinate(quotedPassage)
     : null;
@@ -88,8 +102,8 @@ export function ChatComposer({
     <div className="shrink-0 bg-gradient-to-t from-background via-background to-background/0 px-5 pb-3.5 pt-2">
       <div className="mx-auto w-full max-w-[740px]">
         {showStarters ? (
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {STARTER_PROMPTS.map((item) => (
+          <div className="mb-2.5 flex flex-wrap gap-1.5" data-starter-prompts>
+            {starterPrompts.map((item) => (
               <button
                 key={item}
                 type="button"
@@ -207,7 +221,7 @@ export function ChatComposer({
               </button>
 
               {documentFileName ? (
-                <span className="inline-flex min-w-0 max-w-[260px] items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground">
+                <span className="inline-flex min-w-0 max-w-[240px] items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground">
                   <FileText className="size-3 shrink-0" />
                   <span className="truncate">{documentFileName}</span>
                 </span>
@@ -216,6 +230,31 @@ export function ChatComposer({
                   No document loaded
                 </span>
               )}
+
+              {onModeChange ? (
+                <select
+                  aria-label="Answer mode"
+                  title={
+                    ANSWER_MODES.find((item) => item.id === mode)?.description
+                  }
+                  value={mode}
+                  onChange={(event) =>
+                    onModeChange(event.target.value as AnswerMode)
+                  }
+                  className="h-6 shrink-0 cursor-pointer rounded-full border border-border bg-background/80 px-2 text-[11.5px] font-medium text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                >
+                  {ANSWER_MODES.map((item) => (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      title={item.description}
+                      className="bg-card text-foreground"
+                    >
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             <button

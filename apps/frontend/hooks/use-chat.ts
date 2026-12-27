@@ -10,7 +10,14 @@ import {
 } from "@/lib/chat-cache";
 import { citationsFromSources } from "@/lib/citations";
 import { reportError, toErrorMessage } from "@/lib/errors";
-import type { Citation, DocumentSummary } from "@/lib/workspace-types";
+import {
+  isAnswerMode,
+  type AnswerMode,
+  type Citation,
+  type DocumentSummary,
+} from "@/lib/workspace-types";
+
+const ANSWER_MODE_STORAGE_KEY = "bookify:answer-mode";
 
 type ErrorResponse = { detail?: string };
 
@@ -93,9 +100,30 @@ export function useChat({
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [prompt, setPrompt] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [mode, setModeState] = useState<AnswerMode>("balanced");
   const abortRef = useRef<AbortController | null>(null);
   const documentRef = useRef(document);
   documentRef.current = document;
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ANSWER_MODE_STORAGE_KEY);
+      if (isAnswerMode(saved)) {
+        setModeState(saved);
+      }
+    } catch {
+      // Storage unavailable (private mode, SSR, etc.); keep default.
+    }
+  }, []);
+
+  const setMode = useCallback((next: AnswerMode) => {
+    setModeState(next);
+    try {
+      window.localStorage.setItem(ANSWER_MODE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage quota/access errors.
+    }
+  }, []);
 
   /**
    * Update a chat's messages whether it is still the active document (state +
@@ -289,6 +317,7 @@ export function useChat({
             documentId,
             message: trimmed,
             history: recentHistory,
+            mode,
           }),
           signal: controller.signal,
         });
@@ -342,6 +371,31 @@ export function useChat({
                 )
               );
               onStreamUpdate?.();
+            } else if (event === "done") {
+              updateChatMessages(documentId, (current) =>
+                current.map((item) =>
+                  item.id === assistantId ? { ...item, streaming: false } : item
+                )
+              );
+              onStreamUpdate?.();
+            } else if (event === "followups" && data) {
+              const payload = JSON.parse(data) as { questions?: unknown };
+              const questions = Array.isArray(payload.questions)
+                ? payload.questions.filter(
+                    (q): q is string =>
+                      typeof q === "string" && q.trim().length > 0
+                  )
+                : [];
+              if (questions.length > 0) {
+                updateChatMessages(documentId, (current) =>
+                  current.map((item) =>
+                    item.id === assistantId
+                      ? { ...item, followups: questions }
+                      : item
+                  )
+                );
+                onStreamUpdate?.();
+              }
             } else if (event === "error") {
               const { detail } = JSON.parse(data) as { detail?: string };
               throw new Error(detail ?? "Chat request failed.");
@@ -416,6 +470,7 @@ export function useChat({
       document,
       isSending,
       messages,
+      mode,
       onAfterSend,
       onLimitReached,
       onStreamUpdate,
@@ -432,6 +487,8 @@ export function useChat({
     messages,
     prompt,
     setPrompt,
+    mode,
+    setMode,
     isSending,
     handleSend,
     handleStop,

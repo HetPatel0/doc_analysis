@@ -93,6 +93,9 @@ class Settings:
         os.getenv("RAG_QUERY_REWRITE_TIMEOUT", "6")
     )
 
+    # Post-answer follow-up question chips (F08). Disableable for latency.
+    followups_enabled: bool = _flag("RAG_FOLLOWUPS_ENABLED", "true")
+
     # OCR fallback for scanned PDFs (no text layer).
     # auto  -> try local tesseract, then Mistral OCR, then fail with a clear error
     # off   -> never OCR (scans fail as before)

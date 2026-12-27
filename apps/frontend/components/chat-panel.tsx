@@ -12,6 +12,7 @@ import { type UploadPhase } from "@/hooks/use-document-lifecycle";
 import { cn } from "@/lib/utils";
 import {
   isPdfDocument,
+  type AnswerMode,
   type Citation,
   type DocumentSummary,
 } from "@/lib/workspace-types";
@@ -31,6 +32,8 @@ type ChatPanelProps = {
   isChatEmpty: boolean;
   showStarters: boolean;
   prompt: string;
+  mode?: AnswerMode;
+  onModeChange?: (mode: AnswerMode) => void;
   isSending: boolean;
   isPreparing: boolean;
   uploadPhase: UploadPhase;
@@ -52,6 +55,7 @@ type ChatPanelProps = {
   onSend: () => void;
   onStop: () => void;
   onRetryMessage: (prompt: string) => void;
+  onFollowupClick?: (question: string) => void;
   onCitationClick: (citation: Citation) => void;
   quotedPassage?: PassageSelection | null;
   onClearQuotedPassage?: () => void;
@@ -70,6 +74,8 @@ export function ChatPanel({
   isChatEmpty,
   showStarters,
   prompt,
+  mode = "balanced",
+  onModeChange,
   isSending,
   isPreparing,
   uploadPhase,
@@ -91,12 +97,23 @@ export function ChatPanel({
   onSend,
   onStop,
   onRetryMessage,
+  onFollowupClick,
   onCitationClick,
   quotedPassage = null,
   onClearQuotedPassage,
   composerTextareaRef,
 }: ChatPanelProps) {
   const documentReady = document?.status === "ready";
+  const latestAssistantIndex = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i]?.role === "assistant") {
+        return i;
+      }
+    }
+    return -1;
+  })();
+  const followupDisabled =
+    !documentReady || isSending || (limitReached && !isAuthenticated);
   const showLocation =
     document && document.status !== "failed" && !document.stalled;
   const locationLabel = showLocation
@@ -227,13 +244,16 @@ export function ChatPanel({
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-6 pb-8 pt-6">
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <ChatMessage
                 key={message.id}
                 message={message}
                 documentFileName={document?.fileName ?? null}
                 onRetry={onRetryMessage}
                 onCitationClick={onCitationClick}
+                isLatestAssistant={index === latestAssistantIndex}
+                onFollowupClick={onFollowupClick}
+                followupDisabled={followupDisabled}
               />
             ))}
           </div>
@@ -258,6 +278,9 @@ export function ChatPanel({
         limitReached={limitReached}
         isAuthenticated={isAuthenticated}
         showStarters={showStarters}
+        suggestedQuestions={document?.suggestedQuestions}
+        mode={mode}
+        onModeChange={onModeChange}
         quotedPassage={quotedPassage}
         onClearQuotedPassage={onClearQuotedPassage}
         textareaRef={composerTextareaRef}

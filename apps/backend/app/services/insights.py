@@ -28,6 +28,7 @@ MAX_WINDOWS = 20
 MAP_WORKERS = 4
 MAX_LIST_ITEMS = 6
 MAX_QUIZ_ITEMS = 5
+MAX_SUGGESTED_QUESTIONS = 3
 MAX_DIGEST_CHARS = 1_600
 
 SINGLE_PROMPT = """You are analysing a document so the reader gets a clear, cited overview.
@@ -40,11 +41,12 @@ no commentary) using exactly these keys:
   "summary": "3-5 sentence plain-language summary covering the whole text",
   "key_points": [{{"text": "short key takeaway", "page": 3, "chunk": 7}}],
   "action_items": [{{"text": "concrete action item", "page": 3, "chunk": 7}}],
-  "quiz": [{{"question": "question about the document", "answer": "short answer", "page": 3, "chunk": 7}}]
+  "quiz": [{{"question": "question about the document", "answer": "short answer", "page": 3, "chunk": 7}}],
+  "suggested_questions": ["specific question answerable by the document", "another question", "third question"]
 }}
 
 Rules:
-- Include 3-6 key_points, 0-5 action_items ([] if none), and 3 quiz questions.
+- Include 3-6 key_points, 0-5 action_items ([] if none), 3 quiz questions, and 3 concise suggested_questions (each under 14 words, specific to this document).
 - Copy exact integer page and chunk numbers from the label supporting each item (use null if a label omits page or chunk).
 - Base everything only on the provided document text.
 
@@ -74,11 +76,12 @@ fences, no commentary) using exactly these keys:
   "summary": "4-6 sentence plain-language summary spanning the entire document",
   "key_points": [{{"text": "short key takeaway", "page": 3, "chunk": 7}}],
   "action_items": [{{"text": "concrete action item", "page": 3, "chunk": 7}}],
-  "quiz": [{{"question": "question about the document", "answer": "short answer", "page": 3, "chunk": 7}}]
+  "quiz": [{{"question": "question about the document", "answer": "short answer", "page": 3, "chunk": 7}}],
+  "suggested_questions": ["specific question answerable by the document", "another question", "third question"]
 }}
 
 Rules:
-- Include 3-6 key_points spanning different parts of the document, 0-5 action_items ([] if none), and 3-5 quiz questions spanning different sections.
+- Include 3-6 key_points spanning different parts of the document, 0-5 action_items ([] if none), 3-5 quiz questions spanning different sections, and 3 concise suggested_questions (each under 14 words, specific to this document).
 - Copy exact integer page and chunk numbers from the digest labels supporting each item (use null if unavailable).
 - Base everything only on the provided digests.
 
@@ -91,6 +94,7 @@ EMPTY_INSIGHTS: dict[str, Any] = {
     "key_points": [],
     "action_items": [],
     "quiz": [],
+    "suggested_questions": [],
     "insights_coverage": None,
 }
 
@@ -257,6 +261,29 @@ def _quiz(value: Any) -> list[dict[str, Any]]:
     return questions
 
 
+def _suggested_questions(value: Any, limit: int = MAX_SUGGESTED_QUESTIONS) -> list[str]:
+    if not isinstance(value, list):
+        return []
+
+    questions: list[str] = []
+    seen: set[str] = set()
+    for entry in value:
+        if not isinstance(entry, str):
+            continue
+        cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", entry).strip()
+        cleaned = cleaned.strip("\"'“”").strip()[:200]
+        if not cleaned:
+            continue
+        key = cleaned.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        questions.append(cleaned)
+        if len(questions) >= limit:
+            break
+    return questions
+
+
 def _response_text(response: Any) -> str:
     content = getattr(response, "content", response)
     return content if isinstance(content, str) else str(content)
@@ -275,6 +302,7 @@ def _parse_insights_payload(
         "key_points": _cited_items(payload.get("key_points")),
         "action_items": _cited_items(payload.get("action_items")),
         "quiz": _quiz(payload.get("quiz")),
+        "suggested_questions": _suggested_questions(payload.get("suggested_questions")),
         "insights_coverage": coverage,
     }
     has_content = any(
