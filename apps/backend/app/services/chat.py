@@ -237,7 +237,12 @@ def prepare_chat(
         raise
 
     context, sources = formatting.format_context(docs)
-    final_prompt = deps.get_prompt(request.mode).invoke(
+    prompt_template = (
+        deps.get_prompt()
+        if request.mode == "balanced"
+        else deps.get_prompt(request.mode)
+    )
+    final_prompt = prompt_template.invoke(
         {
             "context": context,
             "history": formatting.format_history(request.history),
