@@ -237,6 +237,7 @@ STATUS_FIELDS = (
     "key_points",
     "action_items",
     "quiz",
+    "suggested_questions",
     "insights_coverage",
     "ocr_used",
     "ocr_provider",
@@ -263,6 +264,7 @@ class Store(Protocol):
         key_points: list[Any] | None = None,
         action_items: list[Any] | None = None,
         quiz: list[dict[str, Any]] | None = None,
+        suggested_questions: list[str] | None = None,
         insights_coverage: float | None = None,
         ocr_used: bool = False,
         ocr_provider: str | None = None,
@@ -327,6 +329,7 @@ def _status_row(
     key_points: list[Any] | None = None,
     action_items: list[Any] | None = None,
     quiz: list[dict[str, Any]] | None = None,
+    suggested_questions: list[str] | None = None,
     insights_coverage: float | None = None,
     ocr_used: bool = False,
     ocr_provider: str | None = None,
@@ -345,6 +348,7 @@ def _status_row(
         "key_points": key_points or [],
         "action_items": action_items or [],
         "quiz": quiz or [],
+        "suggested_questions": suggested_questions or [],
         "insights_coverage": insights_coverage,
         "ocr_used": ocr_used,
         "ocr_provider": ocr_provider,
@@ -392,6 +396,7 @@ def _ensure_pg_schema(
                 key_points jsonb not null default '[]'::jsonb,
                 action_items jsonb not null default '[]'::jsonb,
                 quiz jsonb not null default '[]'::jsonb,
+                suggested_questions jsonb not null default '[]'::jsonb,
                 insights_coverage double precision,
                 ocr_used boolean not null default false,
                 ocr_provider text,
@@ -433,6 +438,13 @@ def _ensure_pg_schema(
             alter table document_index
                 add column if not exists insights_coverage
                 double precision
+            """
+        )
+        cur.execute(
+            """
+            alter table document_index
+                add column if not exists suggested_questions
+                jsonb not null default '[]'::jsonb
             """
         )
         cur.execute(
@@ -633,6 +645,7 @@ class PostgresStore:
         key_points: list[Any] | None = None,
         action_items: list[Any] | None = None,
         quiz: list[dict[str, Any]] | None = None,
+        suggested_questions: list[str] | None = None,
         insights_coverage: float | None = None,
         ocr_used: bool = False,
         ocr_provider: str | None = None,
@@ -652,6 +665,7 @@ class PostgresStore:
             key_points=key_points,
             action_items=action_items,
             quiz=quiz,
+            suggested_questions=suggested_questions,
             insights_coverage=insights_coverage,
             ocr_used=ocr_used,
             ocr_provider=ocr_provider,
@@ -666,11 +680,11 @@ class PostgresStore:
                 insert into document_index (
                     document_id, file_name, source_kind, mime_type, status,
                     chunks_indexed, error, summary, key_points, action_items, quiz,
-                    insights_coverage, ocr_used, ocr_provider, insights_status,
-                    index_attempts, updated_at
+                    suggested_questions, insights_coverage, ocr_used, ocr_provider,
+                    insights_status, index_attempts, updated_at
                 ) values (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb,
-                    %s, %s, %s, %s, coalesce(%s, 0), now()
+                    %s::jsonb, %s, %s, %s, %s, coalesce(%s, 0), now()
                 )
                 on conflict (document_id) do update set
                     file_name = excluded.file_name,
@@ -683,6 +697,7 @@ class PostgresStore:
                     key_points = excluded.key_points,
                     action_items = excluded.action_items,
                     quiz = excluded.quiz,
+                    suggested_questions = excluded.suggested_questions,
                     insights_coverage = excluded.insights_coverage,
                     ocr_used = excluded.ocr_used,
                     ocr_provider = excluded.ocr_provider,
@@ -691,8 +706,8 @@ class PostgresStore:
                     updated_at = now()
                 returning document_id, file_name, source_kind, mime_type, status,
                           chunks_indexed, error, summary, key_points, action_items,
-                          quiz, insights_coverage, ocr_used, ocr_provider,
-                          insights_status, index_attempts, updated_at
+                          quiz, suggested_questions, insights_coverage, ocr_used,
+                          ocr_provider, insights_status, index_attempts, updated_at
                 """,
                 (
                     document_id,
@@ -706,6 +721,7 @@ class PostgresStore:
                     json.dumps(row["key_points"]),
                     json.dumps(row["action_items"]),
                     json.dumps(row["quiz"]),
+                    json.dumps(row["suggested_questions"]),
                     row["insights_coverage"],
                     row["ocr_used"],
                     row["ocr_provider"],
@@ -734,8 +750,8 @@ class PostgresStore:
                 """
                 select document_id, file_name, source_kind, mime_type, status,
                        chunks_indexed, error, summary, key_points, action_items,
-                       quiz, insights_coverage, ocr_used, ocr_provider,
-                       insights_status, index_attempts, updated_at
+                       quiz, suggested_questions, insights_coverage, ocr_used,
+                       ocr_provider, insights_status, index_attempts, updated_at
                 from document_index where document_id = %s
                 """,
                 (document_id,),
@@ -756,8 +772,8 @@ class PostgresStore:
                 """
                 select document_id, file_name, source_kind, mime_type, status,
                        chunks_indexed, error, summary, key_points, action_items,
-                       quiz, insights_coverage, ocr_used, ocr_provider,
-                       insights_status, index_attempts, updated_at
+                       quiz, suggested_questions, insights_coverage, ocr_used,
+                       ocr_provider, insights_status, index_attempts, updated_at
                 from document_index
                 where status in ('queued', 'indexing') and updated_at < %s
                 order by updated_at asc

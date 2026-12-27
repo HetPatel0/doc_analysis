@@ -86,15 +86,34 @@ def get_llm() -> ChatMistralAI:
     return ChatMistralAI(model_name=settings.mistral_model, max_retries=0)
 
 
-@lru_cache
-def get_prompt() -> ChatPromptTemplate:
-    from langchain_core.prompts import ChatPromptTemplate
+ANSWER_MODE_DIRECTIVES: dict[str, str] = {
+    "balanced": "",
+    "concise": (
+        "\nStyle: Keep your answer concise — at most 4 short sentences or tight "
+        "bullets, with a citation for each claim."
+    ),
+    "deep": (
+        "\nStyle: Provide a thorough breakdown with clear Markdown headings, "
+        "nuance, edge cases, and exact figures or terms from the context."
+    ),
+    "tutor": (
+        "\nStyle: Act as a supportive Socratic tutor. Guide the reader toward "
+        "the answer with brief hints and 1-2 probing questions grounded in the "
+        "context rather than giving away the entire solution immediately, "
+        "unless they explicitly ask for the full answer."
+    ),
+    "quote_only": (
+        "\nStyle: Answer strictly using verbatim quoted excerpts from the "
+        "context, each immediately followed by its source label like "
+        "[p. 3, chunk 2]. Do not paraphrase or add outside commentary."
+    ),
+    "eli5": (
+        "\nStyle: Explain in simple, plain language using relatable analogies, "
+        "while staying strictly accurate to the facts in the context."
+    ),
+}
 
-    return ChatPromptTemplate.from_messages(
-        [
-            (
-                "system",
-                """You are a helpful AI assistant answering questions about a document.
+_BASE_SYSTEM_PROMPT = """You are a helpful AI assistant answering questions about a document.
 
 Use only the provided context to answer the question.
 Every context block has a source label like [p. 3, chunk 2].
@@ -105,8 +124,19 @@ paraphrase as present. Before answering, silently identify the sentence that
 states the requested fact; if you find one, answer from it.
 Only if no sentence supports an answer, say exactly:
 "I could not find the answer in the document."
-""",
-            ),
+"""
+
+
+@lru_cache
+def get_prompt(mode: str = "balanced") -> ChatPromptTemplate:
+    from langchain_core.prompts import ChatPromptTemplate
+
+    directive = ANSWER_MODE_DIRECTIVES.get(mode, "")
+    system_prompt = f"{_BASE_SYSTEM_PROMPT}{directive}"
+
+    return ChatPromptTemplate.from_messages(
+        [
+            ("system", system_prompt),
             (
                 "human",
                 """Recent conversation:
@@ -118,6 +148,38 @@ Context:
 Question:
 {question}
 """,
+            ),
+        ]
+    )
+
+
+@lru_cache
+def get_followups_prompt() -> ChatPromptTemplate:
+    from langchain_core.prompts import ChatPromptTemplate
+
+    return ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                """Suggest 2 or 3 short, specific follow-up questions the reader
+could ask next about this document, based on the answer and context.
+
+Rules:
+- Each question must be answerable from the provided context.
+- Keep each question under 12 words.
+- Return ONLY the questions, one per line, with no numbering, bullets, or quotes.
+""",
+            ),
+            (
+                "human",
+                """Question: {question}
+
+Answer: {answer}
+
+Context excerpt:
+{context}
+
+Follow-up questions:""",
             ),
         ]
     )

@@ -8,6 +8,7 @@ import {
   getCurrentRequestId,
   REQUEST_ID_HEADER,
 } from "@/lib/server/request-context";
+import type { AnswerMode } from "@/lib/workspace-types";
 
 const DEFAULT_BACKEND_API_URL =
   process.env.BACKEND_API_URL ??
@@ -37,6 +38,7 @@ export type BackendStatusResponse = {
     page?: number | null;
     chunk?: number | null;
   }>;
+  suggested_questions?: string[];
   insights_coverage?: number | null;
   insights_status?: "pending" | "ready" | "unavailable";
   stalled?: boolean;
@@ -96,7 +98,8 @@ export interface BackendClient {
   openChatStream(
     documentId: string,
     message: string,
-    history: ChatHistoryTurn[]
+    history: ChatHistoryTurn[],
+    mode?: AnswerMode
   ): Promise<ReadableStream<Uint8Array>>;
 }
 
@@ -297,7 +300,8 @@ export function createBackendClient(
     async openChatStream(
       documentId: string,
       message: string,
-      history: ChatHistoryTurn[]
+      history: ChatHistoryTurn[],
+      mode: AnswerMode = "balanced"
     ): Promise<ReadableStream<Uint8Array>> {
       const response = await rawFetch("/chat/stream", {
         method: "POST",
@@ -306,6 +310,7 @@ export function createBackendClient(
           document_id: documentId,
           message,
           history,
+          mode,
         }),
       });
 

@@ -544,6 +544,8 @@ export default function PdfChatShell() {
               isChatEmpty={isChatEmpty}
               showStarters={showStarters}
               prompt={chat.prompt}
+              mode={chat.mode}
+              onModeChange={chat.setMode}
               isSending={chat.isSending}
               isPreparing={isPreparing}
               uploadPhase={uploadPhase}
@@ -567,6 +569,7 @@ export default function PdfChatShell() {
               onRetryMessage={(retryPrompt) =>
                 void chat.handleSend(retryPrompt)
               }
+              onFollowupClick={(question) => void chat.handleSend(question)}
               onCitationClick={handleCitationClick}
               quotedPassage={activeQuotedPassage}
               onClearQuotedPassage={() => setQuotedPassage(null)}

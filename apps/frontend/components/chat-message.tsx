@@ -18,6 +18,7 @@ export type Message = {
   error?: boolean;
   retryPrompt?: string;
   citations?: Citation[];
+  followups?: string[];
 };
 
 type ChatMessageProps = {
@@ -25,6 +26,9 @@ type ChatMessageProps = {
   documentFileName?: string | null;
   onRetry?: (prompt: string) => void;
   onCitationClick?: (citation: Citation) => void;
+  isLatestAssistant?: boolean;
+  onFollowupClick?: (question: string) => void;
+  followupDisabled?: boolean;
 };
 
 type MarkdownNode = {
@@ -148,6 +152,9 @@ export function ChatMessage({
   documentFileName,
   onRetry,
   onCitationClick,
+  isLatestAssistant = false,
+  onFollowupClick,
+  followupDisabled = false,
 }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
 
@@ -316,6 +323,31 @@ export function ChatMessage({
               Retry
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {isLatestAssistant &&
+      !message.streaming &&
+      !message.error &&
+      message.followups &&
+      message.followups.length > 0 &&
+      onFollowupClick ? (
+        <div
+          data-followup-chips
+          className="flex flex-wrap gap-1.5 pt-1"
+          aria-label="Suggested follow-up questions"
+        >
+          {message.followups.map((question) => (
+            <button
+              key={question}
+              type="button"
+              disabled={followupDisabled}
+              onClick={() => onFollowupClick(question)}
+              className="rounded-full border border-border bg-card px-3 py-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {question}
+            </button>
+          ))}
         </div>
       ) : null}
     </div>

@@ -96,6 +96,34 @@ export function isPdfDocument(document: {
   return sourceKindOf(document) === "pdf";
 }
 
+export type AnswerMode =
+  | "balanced"
+  | "concise"
+  | "deep"
+  | "tutor"
+  | "quote_only"
+  | "eli5";
+
+export const ANSWER_MODES: ReadonlyArray<{
+  id: AnswerMode;
+  label: string;
+  description: string;
+}> = [
+  { id: "balanced", label: "Balanced", description: "Clear, cited answers" },
+  { id: "concise", label: "Concise", description: "Brief bullets or 3–4 lines" },
+  { id: "deep", label: "Deep", description: "Detailed structured breakdown" },
+  { id: "tutor", label: "Tutor", description: "Guided Socratic hints" },
+  { id: "quote_only", label: "Quotes", description: "Verbatim excerpts only" },
+  { id: "eli5", label: "ELI5", description: "Simple plain-language analogies" },
+];
+
+export function isAnswerMode(value: unknown): value is AnswerMode {
+  return (
+    typeof value === "string" &&
+    ANSWER_MODES.some((mode) => mode.id === value)
+  );
+}
+
 export type DocumentSummary = {
   documentId: string;
   fileName: string;
@@ -110,6 +138,8 @@ export type DocumentSummary = {
   keyPoints?: InsightEntry[];
   actionItems?: InsightEntry[];
   quiz?: QuizQuestion[];
+  /** Document-aware starter questions generated alongside insights (F08). */
+  suggestedQuestions?: string[];
   /** Fraction of document characters covered by insights (0..1). */
   insightsCoverage?: number | null;
   /** Indexing failure message from the backend, if any. */

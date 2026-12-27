@@ -37,7 +37,7 @@ The highest-ROI path is to:
 | [F05](./features/F05-global-hybrid-search-iterative-scan.md) | True Global Hybrid Search (`tsvector` + `iterative_scan`) | RAG | Wave 1 | S | 5/5 | Yes | `done` |
 | [F06](./features/F06-contextual-retrieval-semantic-offsets.md) | Contextual Retrieval Prefixes + Semantic Offset Fix | RAG | Wave 2 | M | 4/5 | Yes | `planned` |
 | [F07](./features/F07-map-reduce-cited-insights.md) | Whole-Document Map-Reduce Insights + Page Chips | RAG | Wave 1 | M | 5/5 | Yes | `done` |
-| [F08](./features/F08-answer-modes-smart-starters.md) | Answer Modes, Doc-Aware Starters & Follow-Up Chips | RAG | Wave 1 | S | 4/5 | Yes | `planned` |
+| [F08](./features/F08-answer-modes-smart-starters.md) | Answer Modes, Doc-Aware Starters & Follow-Up Chips | RAG | Wave 1 | S | 4/5 | Yes | `done` |
 | [F09](./features/F09-notebooks-cross-doc-chat.md) | Notebooks / Folders & Cross-Document Chat | Multi-Doc | Wave 2 | L | 5/5 | Yes | `planned` |
 | [F10](./features/F10-folder-to-table-matrix.md) | Structured Comparison Matrix (Folder-to-Table) | Multi-Doc | Wave 3 | M | 5/5 | Yes | `planned` |
 | [F11](./features/F11-library-search-threads-cmdk.md) | Library Search, Multi-Thread Chats & `Cmd+K` Palette | Multi-Doc | Wave 2 | M | 4/5 | Yes | `planned` |

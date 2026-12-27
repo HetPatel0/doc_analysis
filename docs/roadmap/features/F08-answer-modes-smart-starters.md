@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | `planned` |
+| **Status** | `done` |
 | **Track** | RAG & AI Quality |
 | **Wave** | Wave 1 (Quick Win) |
 | **Effort** | S (1–3 days) |
@@ -61,10 +61,10 @@ Bookify currently shows the same 3 hardcoded starter prompts (`"Summarize this d
 - `apps/frontend/lib/workspace-types.ts`
 
 ## Acceptance Criteria
-- [ ] All 6 modes change answer style cleanly while keeping source citations and the refusal sentence intact.
-- [ ] Uploaded documents replace generic starters with 3 document-specific questions once insights finish.
-- [ ] Follow-up chips appear below the latest non-refusal reply and never break or delay token streaming.
-- [ ] Default `balanced` mode preserves `rag_eval.py` baseline.
+- [x] All 6 modes change answer style cleanly while keeping source citations and the refusal sentence intact.
+- [x] Uploaded documents replace generic starters with 3 document-specific questions once insights finish.
+- [x] Follow-up chips appear below the latest non-refusal reply and never break or delay token streaming.
+- [x] Default `balanced` mode preserves `rag_eval.py` baseline.
 
 ## Cost & Risk Notes
 - Document-aware starters: **$0 extra** (piggybacks on existing `insights.py` call).

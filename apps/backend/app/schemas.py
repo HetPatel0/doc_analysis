@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+AnswerMode = Literal["balanced", "concise", "deep", "tutor", "quote_only", "eli5"]
 
 
 class ChatRequest(BaseModel):
     document_id: str
     message: str
     history: list[dict[str, str]] = Field(default_factory=list)
+    mode: AnswerMode = "balanced"
 
 
 class Citation(BaseModel):
@@ -55,6 +59,7 @@ class DocumentStatusResponse(BaseModel):
     key_points: list[InsightItem | str] = Field(default_factory=list)
     action_items: list[InsightItem | str] = Field(default_factory=list)
     quiz: list[QuizQuestion] = Field(default_factory=list)
+    suggested_questions: list[str] = Field(default_factory=list)
     insights_coverage: float | None = None
     ocr_used: bool = False
     ocr_provider: str | None = None
